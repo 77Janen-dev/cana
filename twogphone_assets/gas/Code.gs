@@ -8,10 +8,15 @@ var PROP_SECRET_ = "TWOG_SECRET";
 var PROP_MOBILE_KEY_ = "TWOG_MOBILE_USER_KEY";
 var PROP_FOLDER_ID_ = "TWOG_MAILBOX_FOLDER_ID";
 var PROP_PREFS_ = "TWOG_MOBILE_PREFS";
+var PROP_PAIR_ = "TWOG_PAIR_PENDING";
 var MAX_GAS_ATTACH_BYTES_ = 10 * 1024 * 1024;
 var MAX_MSG_CHARS_ = 2000;
 
 function doGet(e) {
+  var pairCode = e && e.parameter ? String(e.parameter.pair || "") : "";
+  if (pairCode) {
+    try { startPair_(pairCode); } catch (_) { /* the phone sees the outcome through the state route */ }
+  }
   var tpl = HtmlService.createHtmlOutputFromFile("Index");
   tpl.setTitle("2G톡 — 모바일");
   tpl.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
@@ -273,6 +278,8 @@ function resolveAttachmentMeta_(rootFolder, relFile, allowCode) {
 }
 
 function routeState_() {
+  var pair = resumePair_();
+  if (pair && pair.pair_status !== "pending") props_().deleteProperty(PROP_PAIR_);
   var c = creds_();
   return {
     ok: true,
@@ -280,12 +287,15 @@ function routeState_() {
     secret_set: Boolean(c.secret),
     mobile_key_set: Boolean(c.mobileKey),
     folder_id_set: Boolean(c.folderId),
+    pair_status: pair ? pair.pair_status : "",
+    pair_message: pair ? pair.pair_message : "",
     prefs: loadPrefs_()
   };
 }
 
 function routeResetKeys_() {
   var p = props_();
+  p.deleteProperty(PROP_PAIR_);
   p.deleteProperty(PROP_SECRET_);
   p.deleteProperty(PROP_MOBILE_KEY_);
   p.deleteProperty(PROP_FOLDER_ID_);
@@ -310,7 +320,13 @@ function routeConnect_(req) {
   if (!secret || !mobileKey) {
     return { ok: false, error: "SECRET과 MOBILE_USER_KEY를 모두 붙여넣어 주세요." };
   }
+  return verifyAndSaveCreds_(folder, fid, secret, mobileKey);
+}
 
+/* Verify keys against the mailbox (PC signatures + a signed round-trip probe), then persist them.
+ * Shared by manual connect and QR pairing so both enforce exactly the same checks. */
+function verifyAndSaveCreds_(folder, fid, secret, mobileKey) {
+  var p = props_();
   var hasOutbox = Boolean(subFolder_(folder, "outbox", false));
   var hasRooms = folder.getFilesByName("rooms.json").hasNext();
 
@@ -392,6 +408,85 @@ function routeConnect_(req) {
       ? "연결됨 — PC 서명 일치 확인 및 핸드폰 서명 왕복 검증 완료"
       : "폴더 연결 및 핸드폰 서명 왕복 검증 완료 (PC 문자가 아직 없어 PC 서명 대조는 첫 대화 후 확인됩니다)"
   };
+}
+
+/* ---------- One-time QR pairing (PC writes 2g-pair-<sha16>.json into the Drive mailbox) ---------- */
+var PAIR_MSG_ = {
+  connected: "연결됐어요. 이제 바로 문자를 주고받을 수 있습니다.",
+  pending: "PC와 연결하는 중입니다… (드라이브 동기화를 기다리는 중, 최대 2분)",
+  expired: "연결 QR이 만료됐어요. PC의 CANA에서 [폰 연결 QR 만들기]를 다시 눌러 주세요.",
+  invalid: "연결 QR이 올바르지 않아요. PC의 CANA에서 QR을 다시 만들어 주세요.",
+  failed: "연결 확인에 실패했어요. PC의 CANA에서 QR을 다시 만들어 주세요."
+};
+var PAIR_PENDING_MS_ = 2 * 60 * 1000;
+
+function pairResult_(status, extra) {
+  var r = { ok: status === "connected", pair_status: status, pair_message: PAIR_MSG_[status] || "" };
+  if (extra) for (var k in extra) r[k] = extra[k];
+  return r;
+}
+
+function tryPair_(code) {
+  if (!TwoGCore_.isPairCode(code)) return pairResult_("invalid");
+  var hash = TwoGCore_.bytesToHex(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, code, Utilities.Charset.UTF_8));
+  // hash is hex-only, so the query cannot be injected; 'me' in owners rejects files shared by others.
+  var it = DriveApp.searchFiles("title = '2g-pair-" + hash.slice(0, 16) + ".json' and 'me' in owners and trashed = false");
+  if (!it.hasNext()) return pairResult_("pending");
+  var f = it.next();
+  var data = null;
+  try { data = JSON.parse(f.getBlob().getDataAsString("UTF-8")); } catch (_) {}
+  if (!data || !TwoGCore_.constTimeHexEq(String(data.code_sha256 || ""), hash)) return pairResult_("invalid");
+  if (!(Number(data.expires_ms) > Date.now())) {
+    f.setTrashed(true);
+    return pairResult_("expired");
+  }
+  var parents = f.getParents();
+  if (!parents.hasNext()) return pairResult_("invalid");
+  var folder = parents.next();
+  var res = verifyAndSaveCreds_(folder, folder.getId(), String(data.secret || ""), String(data.mobile_user_key || ""));
+  if (!res.ok) return pairResult_("failed");
+  f.setTrashed(true); // single use
+  return pairResult_("connected");
+}
+
+function startPair_(code) {
+  var p = props_();
+  var c = creds_();
+  var wasConnected = Boolean(c.secret && c.mobileKey && c.folderId);
+  p.setProperty(PROP_PAIR_, JSON.stringify({ code: code, until: Date.now() + PAIR_PENDING_MS_ }));
+  var r = tryPair_(code);
+  // A home-screen shortcut keeps the spent ?pair= URL: on an already-connected phone, ignore it quietly.
+  if (wasConnected && r.pair_status !== "connected") {
+    p.deleteProperty(PROP_PAIR_);
+    return;
+  }
+  finishPair_(p, r);
+}
+
+/* Called from state polls: retries a pending pairing until Drive sync delivers the file. */
+function resumePair_() {
+  var p = props_();
+  var raw = p.getProperty(PROP_PAIR_);
+  if (!raw) return null;
+  var st = null;
+  try { st = JSON.parse(raw); } catch (_) {}
+  if (!st || !st.code) { p.deleteProperty(PROP_PAIR_); return null; }
+  if (st.result) return st.result;
+  if (Date.now() > Number(st.until)) {
+    var timeout = pairResult_("expired");
+    finishPair_(p, timeout);
+    return timeout;
+  }
+  var r = tryPair_(String(st.code));
+  finishPair_(p, r);
+  return r;
+}
+
+function finishPair_(p, r) {
+  if (r.pair_status === "pending") return;
+  // Keep only the outcome (no code) so the phone can show it once; cleared on the next state read.
+  p.setProperty(PROP_PAIR_, JSON.stringify({ code: "-", result: { pair_status: r.pair_status, pair_message: r.pair_message } }));
 }
 
 function routeMessages_(req) {

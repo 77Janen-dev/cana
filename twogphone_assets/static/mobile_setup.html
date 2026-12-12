@@ -38,6 +38,22 @@
     <div id="msStatusBanner" class="inline-banner" role="status" hidden></div>
 
     <section class="ms-card">
+      <h2>폰 연결 (QR 한 번이면 끝)</h2>
+      <p class="step-lead">아래 버튼을 누르면 AI가 구글 웹앱 배포·키 전달을 알아서 끝내고 QR을 보여 줍니다. 핸드폰 카메라로 QR을 찍고 <strong>이 PC와 같은 구글 계정</strong>으로 로그인하면 연결됩니다. 키를 복사하거나 붙여넣을 일은 없습니다.</p>
+      <div class="ms-row">
+        <button type="button" id="pairQrBtn" class="btn-primary">폰 연결 QR 만들기</button>
+      </div>
+      <p class="field-help" style="margin-top:8px;">처음 한 번은 구글 웹앱 배포에 1분쯤 걸릴 수 있습니다. QR은 10분 동안 한 번만 쓸 수 있으며, 연결 후 핸드폰에서 <em>홈 화면에 추가</em>하면 다음부터 바로 열립니다.</p>
+      <div id="pairQrWrap" class="ms-qr-box" hidden>
+        <canvas id="pairQrCanvas" width="220" height="220" aria-label="폰 연결 QR 코드"></canvas>
+        <span id="pairQrTimer" class="field-help" style="color:#111;margin:0;"></span>
+      </div>
+    </section>
+
+    <details class="ms-card">
+      <summary><strong>고급: 수동 연결</strong> (자동 연결이 실패했을 때만)</summary>
+
+    <section class="ms-card">
       <h2>1. Google Apps Script 프로젝트 만들기 · 파일 복사</h2>
       <p class="step-lead">브라우저에서 <a href="https://script.google.com/home" target="_blank" rel="noopener noreferrer">script.google.com</a> 을 열고 <strong>새 프로젝트</strong>를 만든 뒤 아래 3개 파일 내용을 그대로 붙여넣으세요.</p>
       <p class="field-help">프로젝트 설정(⚙️)에서 <strong>'appsscript.json' 매니페스트 파일 표시</strong>를 켜면 <code>appsscript.json</code>을 편집할 수 있습니다. (HTML 파일 이름은 정확히 <code>Index</code>로 생성)</p>
@@ -98,6 +114,7 @@
       </div>
       <p class="field-help" style="margin-top:8px;">핸드폰을 분실했거나 키를 바꾸려면 <strong>재발급</strong>을 누른 뒤 구글 드라이브(Apps Script 배포 관리 → 배포 보관처리)에서 웹앱 접근도 함께 해제하세요.</p>
     </section>
+    </details>
   </main>
 
   <script src="/static/vendor/qrcode.js"></script>

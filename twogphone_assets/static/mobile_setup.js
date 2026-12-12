@@ -71,6 +71,29 @@
     data.value = "";
   }
 
+  function drawQr(canvas, val) {
+    var qr = window.qrcode(0, "M");
+    qr.addData(val);
+    qr.make();
+    var cnt = qr.getModuleCount();
+    var scale = Math.max(4, Math.floor(200 / cnt));
+    var margin = 12;
+    var size = cnt * scale + margin * 2;
+    canvas.width = size;
+    canvas.height = size;
+    var ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = "#111111";
+    for (var r = 0; r < cnt; r++) {
+      for (var c = 0; c < cnt; c++) {
+        if (qr.isDark(r, c)) {
+          ctx.fillRect(margin + c * scale, margin + r * scale, scale, scale);
+        }
+      }
+    }
+  }
+
   function renderQr(urlText) {
     var val = String(urlText || "").trim();
     var wrap = document.getElementById("msQrWrap");
@@ -87,30 +110,54 @@
       return;
     }
     try {
-      var qr = window.qrcode(0, "M");
-      qr.addData(val);
-      qr.make();
-      var cnt = qr.getModuleCount();
-      var scale = Math.max(4, Math.floor(200 / cnt));
-      var margin = 12;
-      var size = cnt * scale + margin * 2;
-      canvas.width = size;
-      canvas.height = size;
-      var ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, size, size);
-      ctx.fillStyle = "#111111";
-      for (var r = 0; r < cnt; r++) {
-        for (var c = 0; c < cnt; c++) {
-          if (qr.isDark(r, c)) {
-            ctx.fillRect(margin + c * scale, margin + r * scale, scale, scale);
-          }
-        }
-      }
+      drawQr(canvas, val);
       lbl.textContent = val;
       wrap.hidden = false;
     } catch (_) {
       wrap.hidden = true;
+    }
+  }
+
+  var pairTimer = null;
+
+  async function makePairQr(btn) {
+    var wrap = document.getElementById("pairQrWrap");
+    var timerEl = document.getElementById("pairQrTimer");
+    btn.disabled = true;
+    btn.textContent = "준비 중… (처음엔 1분쯤 걸려요)";
+    showStatus("", false);
+    try {
+      var resp = await fetch("/api/mobile/pair-qr", { method: "POST", headers: postHeaders(), body: "{}" });
+      var data = await resp.json().catch(function () { return {}; });
+      if (!resp.ok || !data.ok || !/^https:\/\/script\.google\.com\//i.test(String(data.qr_url || ""))) {
+        wrap.hidden = true;
+        showStatus(data.error || "폰 연결 QR을 만들지 못했습니다.", true);
+        return;
+      }
+      // The pairing URL lives only in this canvas: never printed as text, logged or copied.
+      drawQr(document.getElementById("pairQrCanvas"), data.qr_url);
+      data.qr_url = "";
+      wrap.hidden = false;
+      var left = Number(data.expires_sec) || 600;
+      clearInterval(pairTimer);
+      var tick = function () {
+        if (left <= 0) {
+          clearInterval(pairTimer);
+          wrap.hidden = true;
+          showStatus("QR이 만료됐어요. [폰 연결 QR 만들기]를 다시 눌러 주세요.", true);
+          return;
+        }
+        timerEl.textContent = "핸드폰 카메라로 찍어 주세요 · " + Math.floor(left / 60) + "분 " + (left % 60) + "초 남음";
+        left -= 1;
+      };
+      tick();
+      pairTimer = setInterval(tick, 1000);
+      showStatus("QR을 찍고 이 PC와 같은 구글 계정으로 로그인하면 연결됩니다.", false);
+    } catch (_) {
+      showStatus("CANA 서버와 통신하지 못했습니다.", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "폰 연결 QR 만들기";
     }
   }
 
@@ -122,6 +169,9 @@
         try { localStorage.setItem("2gtalk_theme", cur); } catch (_) {}
       });
     });
+
+    var pairBtn = document.getElementById("pairQrBtn");
+    pairBtn.addEventListener("click", function () { makePairQr(pairBtn); });
 
     document.getElementById("copyCodeGsBtn").addEventListener("click", async function () {
       await loadBundle(true); // always copy a freshly built bundle, never a stale page copy

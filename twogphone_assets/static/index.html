@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   {{CSRF_TOKEN_META}}
+  <!-- GAS_PC_ONLY_BEGIN -->
   <link rel="icon" type="image/svg+xml" id="app-favicon" href="/favicon.svg">
+  <!-- GAS_PC_ONLY_END -->
   <link rel="apple-touch-icon" href="/static/icons/light-apple-touch-180.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#1A73E8">
@@ -282,7 +284,7 @@
         <span class="brand-sub">로컬 AI 직통 메신저</span>
       </div>
 
-      <div class="device-switcher" role="group" aria-label="화면 기기 모드 선택">
+      <div id="deviceSwitcher" class="device-switcher" role="group" aria-label="화면 기기 모드 선택">
         <button type="button" class="device-btn is-active" data-device="desktop" aria-label="데스크톱 모드로 보기" aria-pressed="true">
           <span class="ms-icon ms-desktop_windows" aria-hidden="true"></span>
           <span>데스크톱</span>
@@ -443,7 +445,7 @@
                   placeholder="사용자 메시지 입력 (Enter 전송, Shift+Enter 줄바꿈)"
                   aria-label="메시지 입력창"
                 ></textarea>
-                <button type="submit" id="sendBtn" class="send-btn" aria-label="메시지 전송">
+                <button type="submit" form="composerForm" id="sendBtn" class="send-btn" aria-label="메시지 전송">
                   <span class="ms-icon ms-send" aria-hidden="true"></span>
                   <span>전송</span>
                 </button>
@@ -485,6 +487,7 @@
       </div>
     </div>
 
+    <!-- GAS_PC_ONLY_BEGIN -->
     <!-- 아이콘 고르기 모달 -->
     <div id="iconPickerModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="iconPickerTitle" hidden>
       <div class="icon-picker-modal">
@@ -545,6 +548,7 @@
         </form>
       </div>
     </div>
+    <!-- GAS_PC_ONLY_END -->
   </div>
 
   <!-- GAS_PC_ONLY_BEGIN -->

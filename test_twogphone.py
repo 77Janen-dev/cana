@@ -741,6 +741,35 @@ class AlarmAndHostSplitTest(unittest.TestCase):
         self.assertFalse(g.verified_user(cfg_no_mob, mob_row))
         self.assertTrue(g.verified_user(cfg_no_mob, pc_row))
 
+    def test_mobile_pair_file_is_single_hashed_and_needs_drive(self):
+        import hashlib
+        local_cfg_p = Path(self.tmp) / "pair_local.json"
+        (Path(self.tmp) / "pair_local_box").mkdir()
+        local_cfg_p.write_text(json.dumps({"mailbox": str(Path(self.tmp) / "pair_local_box"), "secret": "s"}), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            g.create_mobile_pair(g.load_config(local_cfg_p))
+
+        drive_mb = Path(self.tmp) / "Google Drive" / "My Drive" / "pair-box"
+        drive_mb.mkdir(parents=True)
+        cfg_p = Path(self.tmp) / "pair_cfg.json"
+        cfg_p.write_text(json.dumps({"mailbox": str(drive_mb), "secret": "pair-secret"}), encoding="utf-8")
+        cfg = g.load_config(cfg_p)
+        first = g.create_mobile_pair(cfg, now=1000.0)
+        code = g.create_mobile_pair(cfg, now=1000.0)
+        files = list(drive_mb.glob("2g-pair-*.json"))
+        self.assertEqual(len(files), 1, "a new QR must replace the previous pairing file")
+        digest = hashlib.sha256(code.encode()).hexdigest()
+        self.assertEqual(files[0].name, f"2g-pair-{digest[:16]}.json")
+        body = json.loads(files[0].read_text(encoding="utf-8"))
+        self.assertEqual(body["code_sha256"], digest)
+        self.assertNotIn(code, files[0].read_text(encoding="utf-8"), "the raw code must not be stored")
+        self.assertNotEqual(first, code)
+        self.assertRegex(code, r"^[A-Za-z0-9_-]{32,64}$")  # matches TwoGCore_.isPairCode
+        self.assertEqual(body["expires_ms"], int((1000.0 + g.MOBILE_PAIR_TTL_SEC) * 1000))
+        self.assertEqual(body["secret"], "pair-secret")
+        self.assertEqual(body["mobile_user_key"], g.load_config(cfg_p)["mobile_user_key"])
+        self.assertFalse(list(drive_mb.glob("*.tmp")))
+
     def test_mobile_setup_drive_check_bundle_rotate_and_isolation(self):
         import contextlib, io, re, shutil, subprocess, types
         # 1) Non-Drive local mailbox exits cleanly with tip and does not write mobile_bundle

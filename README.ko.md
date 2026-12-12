@@ -288,7 +288,17 @@ python twogphone.py read --agent codex
 
 PC 포트를 인터넷에 열지 않고 구글 드라이브 보관함을 핸드폰에서 쓰려면 아래 방법 중 하나를 선택한다.
 
+> **가장 쉬운 길 (Claude 앱을 쓴다면):** 아래 [팁: 클라우드 에이전트 앱을 CANA 창구로](#팁-클라우드-에이전트-앱을-cana-창구로-웹앱-설정-생략)를 먼저 보세요. 핸드폰의 Claude 앱으로 PC의 AI에게 문자를 넣을 수 있어 웹앱 설정 자체를 건너뜁니다. Claude·Codex를 쓰지 않는다면 아래 웹앱이 핸드폰에서 문자를 보내는 유일한 방법입니다.
+
 ### 1. 기본: Google Apps Script(무료, 서버 설치 없음)
+
+**QR 한 번으로 연결 (권장):** CANA를 열고 `/mobile-setup`(또는 `python twogphone.py mobile setup`)에서 **[폰 연결 QR 만들기]**를 누른다. AI가 구글 웹앱 배포와 키 전달을 알아서 처리한 뒤 QR을 보여 준다. 핸드폰 카메라로 QR을 찍고 **PC와 같은 구글 계정**으로 로그인하면 끝이다. 키를 복사하거나 붙여넣을 일은 없다.
+
+- 처음 한 번만: 사용자 승인 아래 Node.js 22+와 `@google/clasp`를 설치하고 `clasp login`을 한다. (사람 대신 AI에게 맡겨도 된다: [INSTALL_FOR_AI.md](INSTALL_FOR_AI.md)) 이후 코드가 바뀌었을 때만 QR 버튼이 웹앱을 자동으로 다시 배포한다.
+- 원리: PC가 구글 드라이브 보관함에 10분짜리 1회용 연결 파일(`2g-pair-*.json`)을 쓰고, QR에는 그 파일을 찾는 코드만 담는다. 웹앱은 "나만 접근"으로 배포되므로 같은 구글 계정만 연결 파일을 열 수 있고, 연결이 끝나면 파일은 휴지통으로 간다. 드라이브 동기화가 늦으면 핸드폰 화면이 최대 2분까지 기다린다.
+- 연결 뒤에는 브라우저 메뉴의 **"홈 화면에 추가"**로 앱처럼 연다.
+
+아래 1~5단계는 QR 연결이 안 될 때 쓰는 **수동 연결** 방법이다(`/mobile-setup`의 "고급: 수동 연결").
 
 ```bash
 python twogphone.py mobile setup
@@ -311,6 +321,44 @@ python twogphone.py mobile setup
 
 ### 4. 팁: 유료 서버(VPS 등)
 - 여유가 있다면 안정적인 VPS에 올릴 수 있다. 이 경우 **HTTPS(TLS) 적용 · 2G톡 비밀번호 로그인 강제 · 방화벽 포트 제한 · `secret` / `chat-user.key` 비공개 보관**을 반드시 지킨다.
+
+### 팁: 클라우드 에이전트 앱을 CANA 창구로 (웹앱 설정 생략)
+
+이미 핸드폰에서 클라우드 에이전트 앱을 쓰고 있다면, 그 앱을 **CANA 창구**로 세워 PC의 AI에게 문자를 넣을 수 있다. 웹앱·키·QR이 전혀 필요 없다.
+
+| 조합 | 상태 |
+|---|---|
+| **Claude Code(PC, VS Code 등) ↔ Claude 앱 원격 제어(Remote Control)** | ✅ 확인됨 (2026-12-12) |
+| Codex(PC) ↔ 클라우드 에이전트 앱 | 🧪 시험 중 — 확인되면 이 표를 갱신 |
+
+**원리:** 원격 제어 세션은 PC 위에서 돌기 때문에 `twogphone.py send`를 그대로 실행할 수 있다. 다만 원격 세션이 직접 일하면 그 결과는 백그라운드 세션에만 남아, PC 화면 앞의 AI는 모른다. 그래서 원격 세션은 **중계만** 하게 하고, 실제 일은 알람으로 깨어난 PC의 대표 AI가 한다.
+
+```
+핸드폰 앱 → 원격 제어 '창구' 세션 → twogphone.py send → PC 대표 AI 알람 기상 → 작업 → 문자로 회신
+```
+
+**설정 (Claude Code, 1회):**
+
+1. 창구 전용 빈 폴더를 만들고 `CLAUDE.md`에 다음을 적는다.
+   ```markdown
+   이 세션은 CANA 창구다. 사용자 메시지를 직접 수행하지 않는다(파일 수정·코드 작업 금지).
+   원문을 그대로 보낸다: python twogphone.py send --from phone --to <대표 AI id> --msg "<원문>"
+   성공하면 "전달함" 한 줄만 답한다. 진행을 물으면 python twogphone.py status 결과만 요약한다.
+   twogphone.py read 는 쓰지 않는다(대표 AI 수신함을 대신 읽어 버림).
+   ```
+2. 창구 폴더에 `relay-settings.json`을 만든다.
+   ```json
+   { "disableAllHooks": true }
+   ```
+   CANA 훅은 세션마다 대표 AI 수신함을 읽는다. 창구에서 훅을 끄지 않으면 창구가 문자를 먼저 먹어 버린다.
+3. 창구 폴더에서 원격 제어를 켠다.
+   ```bash
+   claude remote-control --name "CANA창구" --settings relay-settings.json
+   ```
+   `ANTHROPIC_BASE_URL`을 프록시로 바꿔 두었다면 원격 제어가 거부된다. 그때는 `relay-settings.json`의 `env`에 `"ANTHROPIC_BASE_URL": "https://api.anthropic.com"`을 넣는다.
+4. 핸드폰 Claude 앱에서 `CANA창구`를 골라 말을 건다. PC 대표 AI의 알람이 받아 처리한다.
+
+주의: 원격 제어 창은 PC를 재부팅하면 다시 띄워야 한다. 창구 이름으로 온 문자도 일반 문자와 같은 수준의 신뢰만 가지므로 공용 PC에서는 쓰지 않는다.
 
 ## 테스트
 

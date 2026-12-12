@@ -878,6 +878,30 @@ class DistributionAuthAndWizardTest(unittest.TestCase):
         self.assertEqual(st_sec, 200)
         self.assertEqual(res_sec["value"], "test-mob-key-secret-value")
 
+        # /api/mobile/pair-qr: local-only, deploys only when the bundle changed, never returns keys
+        self.assertEqual(self.request("/api/mobile/pair-qr", {}, headers={**cookie_hdr, "X-Forwarded-For": "203.0.113.9"})[0], 403)
+        self.assertIn("pairQrBtn", html_txt)
+        self.srv.cfg["mobile_web_app_url"] = "https://script.google.com/macros/s/TESTDEPLOY/exec"
+        deploy_calls = []
+
+        def fake_deploy(cfg, dry_run):
+            # In memory only: this fixture keeps config.json outside its state dir, so a disk write would move auth.
+            deploy_calls.append(dry_run)
+            cfg["mobile_deployed_sha"] = g.mobile_bundle_sha(g.state_path(cfg, "mobile_bundle"))
+            return 0
+
+        with patch.object(g, "deploy_mobile", side_effect=fake_deploy):
+            st_pq, pq, _ = self.request("/api/mobile/pair-qr", {}, headers=cookie_hdr)
+            self.assertEqual(st_pq, 200, pq)
+            st_pq2, pq2, _ = self.request("/api/mobile/pair-qr", {}, headers=cookie_hdr)
+        self.assertEqual(deploy_calls, [False], "second QR must reuse the unchanged deployment")
+        self.assertTrue(pq["qr_url"].startswith("https://script.google.com/macros/s/TESTDEPLOY/exec?pair="))
+        self.assertEqual(st_pq2, 200, pq2)
+        self.assertNotEqual(pq["qr_url"], pq2["qr_url"])
+        self.assertNotIn("test-mob-key-secret-value", json.dumps(pq))
+        self.assertNotIn(self.srv.cfg["secret"], json.dumps(pq))
+        self.assertEqual(len(list(drv_mb.glob("2g-pair-*.json"))), 1)
+
         # load_messages marks mobile-signed messages with via_mobile=True and PC messages with via_mobile=False
         pc_row = g.send_user(self.srv.cfg, "nova", "pc hello", "text")
         mob_row = {

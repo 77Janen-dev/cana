@@ -30,7 +30,7 @@
       return new Promise((resolve, reject) => {
         window.google.script.run
           .withSuccessHandler((res) => resolve({ ok: Boolean(!res || res.ok !== false), status: (!res || res.ok !== false) ? 200 : 400, data: res || {} }))
-          .withFailureHandler((err) => reject(err instanceof Error ? err : new Error(String((err && err.message) || err || "GAS 오류"))))
+          .withFailureHandler(() => reject(new Error("웹앱 연결 실패")))
           .api(gasRoute, payload);
       });
     }
@@ -98,7 +98,7 @@
     const pref = state.avatars && state.avatars[id];
     const bAvatars = (BOOT && BOOT.avatars_data) || {};
     if (typeof pref === "string") {
-      if (IS_GAS && bAvatars[pref]) return bAvatars[pref];
+      if (IS_GAS) return bAvatars[pref] || badge(name, index);
       if (pref.startsWith("brand:")) {
         const bid = pref.slice(6).replace(/[^a-z0-9_-]/gi, "");
         if (bid) return `/static/icons/brands/${bid}.svg`;
@@ -252,7 +252,7 @@
 
   function cacheDom() {
     els.app = document.getElementById("app");
-    els.deviceBtns = Array.from(document.querySelectorAll(".device-btn"));
+    els.deviceBtns = Array.from(document.querySelectorAll("#deviceSwitcher > button[data-device]"));
     els.headerAgentPills = document.getElementById("headerAgentPills");
     els.offlineBanner = document.getElementById("offlineBanner");
     els.offlineBannerText = document.getElementById("offlineBannerText");
@@ -923,7 +923,7 @@
         els.chatHeaderActions.appendChild(chip);
       });
     }
-    if (els.app && els.app.classList.contains("is-native-phone")) {
+    if (els.app && (els.app.classList.contains("is-native-phone") || (IS_GAS && isSinglePaneViewport()))) {
       const setBtn = document.createElement("button");
       setBtn.type = "button";
       setBtn.className = "icon-btn";
@@ -1470,7 +1470,7 @@
   }
 
   /* 방 전환 */
-  function selectRoom(roomId, openMobileChat = true) {
+  function selectRoom(roomId, openMobileChat = true, restoring = false) {
     els.messengerBody.classList.remove("chat-closed");
     state.activeRoom = roomId;
     if (BASE_ROOMS[roomId]) {
@@ -1478,6 +1478,9 @@
     }
     if (openMobileChat) {
       state.mobilePane = "chat";
+      if (IS_GAS && !restoring && (isSinglePaneViewport() || gasPage === "profileCard" || state.device === "phone")) {
+        rememberGasPage("room", gasPage === "room" || gasPage === "profileCard");
+      }
       els.messengerBody.classList.remove("mobile-view-list");
       els.messengerBody.classList.add("mobile-view-chat");
     }
@@ -1487,6 +1490,13 @@
     renderRoomList();
     renderMessages({ forceScrollBottom: true });
     syncBossReadForActiveRoom();
+  }
+
+  function showRoomList() {
+    state.mobilePane = "list";
+    els.messengerBody.classList.remove("mobile-view-chat");
+    els.messengerBody.classList.add("mobile-view-list");
+    syncNativePhoneShell();
   }
 
   /* 기기 모드 전환 */
@@ -1546,6 +1556,7 @@
     const ag = state.agents[aiId];
     if (!ag) return;
     state.profileModalAiId = aiId;
+    if (IS_GAS && gasPage !== "profileCard") rememberGasPage("profileCard");
     applyAvatarImg(els.profileModalAvatar, aiId);
     els.profileModalName.textContent = ag.name;
     els.profileModalTitle.textContent = ag.title;
@@ -1560,9 +1571,10 @@
     els.closeProfileModalBtn.focus();
   }
 
-  function closeProfileModal() {
+  function closeProfileModal(skipHistory = false) {
     els.profileModalBackdrop.hidden = true;
     state.profileModalAiId = null;
+    if (IS_GAS && skipHistory !== true && gasPage === "profileCard") gasBack();
   }
 
   /* 아이콘 고르기 모달 */
@@ -1813,7 +1825,7 @@
       let list;
       if (IS_GAS) {
         const seenMap = (res.data && res.data.last_seen) || {};
-        list = (Array.isArray(BOOT.agents) ? BOOT.agents : []).map((ag) => {
+        list = gasAgents.map((ag) => {
           const ts = seenMap[ag.id] || "";
           const tsMs = ts ? Date.parse(ts.replace(" ", "T")) : 0;
           const alive = Boolean(tsMs && (Date.now() - tsMs) < 15 * 60 * 1000);
@@ -1961,6 +1973,7 @@
 
       if (Array.isArray(data.messages)) {
         state.messages = data.messages;
+        if (IS_GAS) applyGasNames();
         pruneConfirmedOptimisticMsgs();
       }
       configureRooms(Object.values(state.agents || {}));
@@ -2051,6 +2064,7 @@
 
   function scheduleNextPoll() {
     if (state.pollTimer) clearTimeout(state.pollTimer);
+    if (IS_GAS && els.app.hidden) return;
     state.pollTimer = setTimeout(async () => {
       state.pollCount += 1;
       await pollOnce();
@@ -2112,7 +2126,7 @@
       triggerBurstPoll(3, 1500);
     } catch (err) {
       opt._optState = "failed";
-      opt._err = err.message || "네트워크 오류";
+      opt._err = IS_GAS ? "연결 상태를 확인하세요." : err.message || "네트워크 오류";
       state.lastFailedPayload = payload;
       renderMessages({ preserveScroll: true });
       showToast(`전송 실패 (${opt._err}) — 말풍선 옆 [재시도]를 눌러 주세요.`);
@@ -2236,7 +2250,7 @@
         triggerBurstPoll(3, 1500);
       } catch (err) {
         opt._optState = "failed";
-        opt._err = (err && err.message) || "첨부 오류";
+        opt._err = "첨부 파일과 연결 상태를 확인하세요.";
         renderMessages({ preserveScroll: true });
         showToast(opt._err);
       }
@@ -2318,10 +2332,8 @@
       els.roomList.focus();
     });
     els.mobileBackBtn.addEventListener("click", () => {
-      state.mobilePane = "list";
-      els.messengerBody.classList.remove("mobile-view-chat");
-      els.messengerBody.classList.add("mobile-view-list");
-      syncNativePhoneShell();
+      if (IS_GAS && gasPage === "room") gasBack();
+      else showRoomList();
     });
 
     // 이전 대화 하루 더 보기
@@ -2400,13 +2412,13 @@
 
     els.profileDirectChatBtn.addEventListener("click", () => {
       const aid = state.profileModalAiId;
-      closeProfileModal();
+      closeProfileModal(true);
       if (aid) selectRoom(`boss-${aid}`, true);
     });
 
     els.profileAllChatsBtn.addEventListener("click", () => {
       const aid = state.profileModalAiId;
-      closeProfileModal();
+      closeProfileModal(true);
       if (aid) selectRoom(`all-${aid}`, true);
     });
 
@@ -2415,7 +2427,7 @@
         if (state.profileModalAiId) openIconPicker(state.profileModalAiId);
       });
     }
-    if (els.profileModalAvatar) {
+    if (!IS_GAS && els.profileModalAvatar) {
       els.profileModalAvatar.style.cursor = "pointer";
       els.profileModalAvatar.title = "클릭해서 아이콘 바꾸기";
       els.profileModalAvatar.addEventListener("click", () => {
@@ -2682,10 +2694,13 @@
     document.documentElement.dataset.themePref = valid;
     document.documentElement.dataset.theme = resolved;
     safeSetStorage("2gtalk_theme", valid);
-    const fav = document.getElementById("app-favicon");
-    if (fav && BOOT.avatars_data) {
-      const iconUri = resolved === "dark" ? BOOT.avatars_data.app_dark : BOOT.avatars_data.app_light;
-      if (iconUri) fav.setAttribute("href", iconUri);
+    const iconUri = BOOT.avatars_data?.["app_" + resolved];
+    if (iconUri) {
+      const fav = document.getElementById("app-favicon") || document.createElement("link");
+      fav.id = "app-favicon";
+      fav.rel = "icon";
+      fav.href = iconUri;
+      if (!fav.isConnected) document.head.append(fav);
     }
     document.querySelectorAll(".js-theme-icon").forEach((el) => {
       el.classList.toggle("ms-light_mode", resolved === "dark");
@@ -2693,89 +2708,264 @@
     });
   }
 
-  function showGasScreen(viewName) {
-    const splash = document.getElementById("splash");
-    const setup = document.getElementById("gasSetupView");
-    if (splash) splash.hidden = viewName !== "splash";
-    if (setup) setup.hidden = viewName !== "setup";
-    if (els.app) els.app.hidden = viewName !== "chat";
+  const gasEl = (id) => document.getElementById(id);
+  const gasPeopleKey = "2gtalk_people_" + (BOOT.agents || []).map((a) => a.id).join(",");
+  let gasAgents = BOOT.agents || [];
+  let gasPane = "";
+  let gasPage = "list";
+
+  function applyGasNames() {
+    for (const msg of state.messages) {
+      msg.from = msg.from_code === "boss" ? state.userName : state.agents[msg.from_code]?.name || msg.from;
+    }
+  }
+
+  function showGasScreen(view) {
+    gasEl("splash").hidden = true;
+    gasEl("gasSetupView").hidden = view !== "setup";
+    gasEl("gasSettingsView").hidden = view !== "settings";
+    els.app.hidden = view !== "chat";
+  }
+
+  // Keep the URL (including any pairing parameters) out of navigation state.
+  function rememberGasPage(page, replace = false) {
+    gasPage = page;
+    try {
+      history[replace ? "replaceState" : "pushState"]({ cana: page, room: state.activeRoom, agent: state.profileModalAiId }, "");
+    } catch (_) { /* embedded browsers may disable history */ }
+  }
+
+  function gasBack(exit = false) {
+    const levels = exit && gasPane && history.state?.cana === gasPane ? 2 : 1;
+    if (history.state?.cana === gasPage && gasPage !== "list") {
+      history.go(-levels);
+    } else if (gasPane && !exit) {
+      openGasSettings();
+    } else {
+      restoreGasPage({ cana: gasPage === "room" ? "list" : state.mobilePane === "chat" ? "room" : "list" });
+    }
+  }
+
+  function restoreGasPage(entry) {
+    if (!state.chatBooted || !gasEl("gasSetupView").hidden) return;
+    gasPage = entry?.cana || "list";
+    closeProfileModal(true);
+    if (gasPage === "settings" || gasEl("gasSettingsView").querySelector('[data-pane="' + CSS.escape(gasPage) + '"]')) {
+      openGasSettings(gasPage === "settings" ? "" : gasPage);
+      return;
+    }
+    gasPane = "";
+    showGasScreen("chat");
+    if (gasPage === "room") {
+      const room = BASE_ROOMS[entry.room] || entry.room?.startsWith("all-") ? entry.room : state.activeRoom;
+      selectRoom(room, true, true);
+    } else if (gasPage === "profileCard" && state.agents[entry.agent]) {
+      openProfileModal(entry.agent);
+    } else if (gasPage === "list") {
+      showRoomList();
+    }
+    scheduleNextPoll();
+  }
+
+  function avatarChoices(id) {
+    const row = document.createElement("div");
+    row.className = "gas-avatar-choices";
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", "아이콘 선택");
+    const choices = Object.keys(BOOT.avatars_data || {}).filter((v) => /^(brand|mascot|custom):/.test(v));
+    const current = state.avatars[id] || (defaultBrandForAgent(id) ? "brand:" + defaultBrandForAgent(id) : "badge");
+    row.dataset.avatar = choices.includes(current) ? current : "badge";
+    for (const value of ["badge", ...choices]) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", String(row.dataset.avatar === value));
+      if (value === "badge") btn.textContent = "첫 글자";
+      else {
+        const img = document.createElement("img");
+        img.src = BOOT.avatars_data[value];
+        img.alt = value.startsWith("custom:") ? "사용자 이미지" : value.split(":")[1];
+        btn.append(img);
+      }
+      btn.onclick = () => {
+        row.querySelector('[aria-pressed=true]').setAttribute("aria-pressed", "false");
+        row.dataset.avatar = value;
+        btn.setAttribute("aria-pressed", "true");
+      };
+      row.append(btn);
+    }
+    return row;
+  }
+
+  function appendGasAgent(agent) {
+    const row = document.createElement("fieldset");
+    row.className = "field-group";
+    const id = document.createElement("input");
+    id.type = "text";
+    id.placeholder = "AI ID";
+    id.setAttribute("aria-label", "AI ID");
+    id.required = true;
+    id.value = agent.id || "";
+    id.readOnly = Boolean(agent.id);
+    id.maxLength = 40;
+    const name = document.createElement("input");
+    name.type = "text";
+    name.placeholder = "표시 이름";
+    name.setAttribute("aria-label", "AI 이름");
+    name.required = true;
+    name.maxLength = 40;
+    name.value = agent.name || "";
+    const remove = document.createElement("button");
+    remove.className = "btn-danger-ghost";
+    remove.type = "button";
+    remove.textContent = "삭제";
+    const cancel = document.createElement("button");
+    cancel.className = "btn-secondary";
+    cancel.type = "button";
+    cancel.textContent = "취소";
+    cancel.hidden = true;
+    remove.onclick = () => {
+      if (!cancel.hidden || !agent.id) return row.remove();
+      cancel.hidden = false;
+      remove.textContent = "목록에서 삭제할까요?";
+    };
+    cancel.onclick = () => { cancel.hidden = true; remove.textContent = "삭제"; };
+    row.append(id, name, avatarChoices(id.value), remove, cancel);
+    gasEl("gasAgentsList").append(row);
+    if (!agent.id) id.focus();
+  }
+
+  function openGasSettings(pane = "") {
+    gasPane = pane;
+    stopChatPolling();
+    showGasScreen("settings");
+    const view = gasEl("gasSettingsView");
+    view.classList.toggle("has-pane", Boolean(pane));
+    gasEl("gasSettingsAlert").hidden = true;
+    view.querySelectorAll(".settings-tab").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.tab === pane));
+    view.querySelectorAll(".settings-pane").forEach((el) => { el.hidden = el.dataset.pane !== pane; });
+    gasEl("gasHeading").textContent = pane ? view.querySelector(".settings-pane:not([hidden]) h2").textContent : "설정";
+    if (pane === "profile") {
+      gasEl("gasUserName").value = state.userName;
+      gasEl("gasProfileAvatar").replaceChildren(avatarChoices("boss"));
+    } else if (pane === "agents") {
+      gasEl("gasAgentsList").replaceChildren();
+      gasAgents.forEach(appendGasAgent);
+    } else if (pane === "display") {
+      gasEl("gasThemeSelect").value = document.documentElement.dataset.themePref || "system";
+      gasEl("gasFontSize").value = document.documentElement.dataset.fontSize || "medium";
+    } else if (pane === "notifications") {
+      gasEl("gasNotifyEnabled").checked = Boolean(state.notifications.enabled);
+      gasEl("gasVolume").value = state.notifications.volume ?? 80;
+      gasEl("gasSoundSelect").value = state.notifications.sound || "tugitok";
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function saveGasPeople(pane) {
+    const avatars = Object.assign(Object.create(null), state.avatars);
+    let userName = state.userName;
+    let agents = gasAgents;
+    if (pane === "profile") {
+      userName = gasEl("gasUserName").value.trim();
+      if (!userName) return "표시 이름을 입력하세요.";
+      avatars.boss = gasEl("gasProfileAvatar").firstElementChild.dataset.avatar;
+    } else {
+      agents = [];
+      const seen = new Set(["boss", "group", "user", "system", "all"]);
+      for (const row of gasEl("gasAgentsList").children) {
+        const [idField, nameField] = row.querySelectorAll("input");
+        const id = idField.value.trim().toLowerCase();
+        const name = nameField.value.trim();
+        if (!name || !/^[a-z0-9][a-z0-9_.-]{0,39}$/.test(id) || seen.has(id)) {
+          return "이름과 중복되지 않는 영문·숫자 AI ID를 확인하세요.";
+        }
+        seen.add(id);
+        agents.push({ ...gasAgents.find((a) => a.id === id), id, name });
+        avatars[id] = row.querySelector(".gas-avatar-choices").dataset.avatar;
+      }
+      if (!agents.length) return "대화할 AI를 한 명 이상 남겨 주세요.";
+    }
+    localStorage.setItem(gasPeopleKey, JSON.stringify({ userName, avatars, agents }));
+    state.userName = userName;
+    gasAgents = agents;
+    state.avatars = avatars;
+    configureRooms(agents.map((a) => ({ ...state.agents[a.id], ...a })));
+    applyGasNames();
+    if (!BASE_ROOMS[state.activeRoom]) state.activeRoom = getDefaultRoomId();
+    renderHeaderAgentPills();
+    renderRoomList();
+    renderChatHeaderAndComposer();
+    renderMessages({ preserveScroll: true });
+  }
+
+  async function saveGasSettings(event) {
+    event.preventDefault();
+    const form = event.target;
+    const pane = form.dataset.pane;
+    const submit = form.querySelector(".btn-primary");
+    const alert = gasEl("gasSettingsAlert");
+    submit.disabled = true;
+    let error;
+    try {
+      if (pane === "profile" || pane === "agents") {
+        error = saveGasPeople(pane);
+      } else {
+        const patch = pane === "display"
+          ? { theme: gasEl("gasThemeSelect").value, font_size: gasEl("gasFontSize").value }
+          : { notifications: { ...state.notifications, enabled: gasEl("gasNotifyEnabled").checked,
+              sound: gasEl("gasSoundSelect").value, volume: Number(gasEl("gasVolume").value) } };
+        const res = await apiCall("prefs", patch);
+        if (!res.ok) throw new Error();
+        if (patch.theme) {
+          applyGasTheme(patch.theme);
+          document.documentElement.dataset.fontSize = patch.font_size;
+        } else {
+          state.notifications = patch.notifications;
+          updateNotifyUnlockBanner();
+        }
+      }
+    } catch (_) { error = "저장하지 못했습니다. 브라우저 저장 권한과 연결을 확인하세요."; }
+    submit.disabled = false;
+    if (gasPane !== pane) return;
+    alert.className = "inline-banner " + (error ? "is-error" : "is-success");
+    alert.textContent = error || "설정을 저장했습니다.";
+    alert.hidden = false;
+    alert.scrollIntoView({ block: "nearest" });
   }
 
   function bindGasChromeEvents() {
-    document.querySelectorAll(".js-theme-toggle").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const cur = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-        applyGasTheme(cur);
-        apiCall("prefs", { theme: cur }, { method: "POST" }).catch(() => {});
-      });
+    const view = gasEl("gasSettingsView");
+    const nav = view.querySelector("nav");
+    view.querySelectorAll(".settings-pane").forEach((pane) => {
+      const btn = document.createElement("button");
+      btn.className = "settings-tab";
+      btn.dataset.tab = pane.dataset.pane;
+      const icon = document.createElement("span");
+      icon.className = "ms-icon ms-" + pane.dataset.icon;
+      btn.append(icon, pane.querySelector("h2").textContent);
+      btn.onclick = () => {
+        rememberGasPage(btn.dataset.tab, Boolean(gasPane));
+        openGasSettings(btn.dataset.tab);
+      };
+      nav.append(btn);
     });
-    const newGrpBtn = document.getElementById("newGroupRoomBtn");
-    if (newGrpBtn) newGrpBtn.hidden = true;
-    if (els.profileChangeIconBtn) els.profileChangeIconBtn.hidden = true;
-
-    const settingsModal = document.getElementById("gasSettingsBackdrop");
-    const openSetBtn = document.getElementById("openSettingsBtn");
-    const closeSetBtn = document.getElementById("closeGasSettingsBtn");
-    const saveSetBtn = document.getElementById("gasSaveSettingsBtn");
-    const resetBtn = document.getElementById("gasResetKeysBtn");
-    const soundSel = document.getElementById("gasSoundSelect");
-    const themeSel = document.getElementById("gasThemeSelect");
-    const notifyCb = document.getElementById("gasNotifyEnabled");
-
-    if (soundSel) {
-      soundSel.textContent = "";
-      const labels = (BOOT && BOOT.sounds_labels) || { tugitok: "투-지-톡 (기본)" };
-      const sData = (BOOT && BOOT.sounds_data) || {};
-      Object.keys(sData).forEach((sid) => {
-        const opt = document.createElement("option");
-        opt.value = sid;
-        opt.textContent = labels[sid] || sid;
-        soundSel.appendChild(opt);
-      });
-      const silOpt = document.createElement("option");
-      silOpt.value = "silent";
-      silOpt.textContent = "무음";
-      soundSel.appendChild(silOpt);
-    }
-
-    if (openSetBtn && settingsModal) {
-      openSetBtn.addEventListener("click", () => {
-        if (themeSel) themeSel.value = document.documentElement.dataset.themePref || "system";
-        if (notifyCb) notifyCb.checked = Boolean(state.notifications && state.notifications.enabled);
-        if (soundSel) soundSel.value = (state.notifications && state.notifications.sound) || "tugitok";
-        settingsModal.hidden = false;
-      });
-    }
-    if (closeSetBtn && settingsModal) closeSetBtn.addEventListener("click", () => { settingsModal.hidden = true; });
-    if (saveSetBtn && settingsModal) {
-      saveSetBtn.addEventListener("click", async () => {
-        const theme = themeSel ? themeSel.value : "system";
-        const nextNotif = Object.assign({}, state.notifications || {}, {
-          enabled: Boolean(notifyCb && notifyCb.checked),
-          sound: (soundSel && soundSel.value) || "tugitok",
-        });
-        state.notifications = nextNotif;
-        applyGasTheme(theme);
-        updateNotifyUnlockBanner();
-        await apiCall("prefs", { theme, notifications: nextNotif }, { method: "POST" }).catch(() => {});
-        settingsModal.hidden = true;
-        showToast("설정을 저장했습니다.");
-      });
-    }
-    if (resetBtn && settingsModal) {
-      resetBtn.addEventListener("click", async () => {
-        await apiCall("reset_keys", {}, { method: "POST" }).catch(() => {});
-        stopChatPolling();
-        settingsModal.hidden = true;
-        showGasScreen("setup");
-      });
-    }
-    if (els.unlockNotifyBtn && BOOT.sounds_data && BOOT.sounds_data.tugitok) {
-      els.unlockNotifyBtn.addEventListener("click", () => {
-        state.soundUnlocked = true;
-        updateNotifyUnlockBanner();
-      });
-    }
+    gasEl("openSettingsBtn").onclick = () => {
+      rememberGasPage("settings");
+      const initial = window.innerWidth > 820 ? "profile" : "";
+      if (initial) rememberGasPage(initial);
+      openGasSettings(initial);
+    };
+    gasEl("gasBack").onclick = () => gasBack();
+    gasEl("gasExit").onclick = () => gasBack(true);
+    gasEl("gasAddAgent").onclick = () => appendGasAgent({});
+    view.addEventListener("submit", saveGasSettings);
+    const sound = gasEl("gasSoundSelect");
+    for (const id of Object.keys(BOOT.sounds_data || {})) sound.add(new Option(BOOT.sounds_labels?.[id] || id, id));
+    sound.add(new Option("무음", "silent"));
+    gasEl("newGroupRoomBtn").hidden = true;
+    els.profileChangeIconBtn.hidden = true;
+    state.authEnabled = false;
+    window.addEventListener("popstate", (event) => restoreGasPage(event.state));
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && !els.app.hidden) {
         pollOnce();
@@ -2784,138 +2974,62 @@
     });
   }
 
-  async function bootGasApp() {
-    applyGasTheme(safeGetStorage("2gtalk_theme", BOOT.theme || "light"));
-    state.userName = BOOT.user_name || "사용자";
-    state.notifications = Object.assign({}, BOOT.notifications || {});
-    state.avatars = Object.assign(Object.create(null), BOOT.avatars || {});
-    bindGasChromeEvents();
+  function showPairStatus(message, pending = false) {
+    gasEl("gasSetupAlert").textContent = message;
+    gasEl("gasRecheckBtn").disabled = pending;
+    showGasScreen("setup");
+  }
 
-    const setupView = document.getElementById("gasSetupView");
-    const setupForm = document.getElementById("gasSetupForm");
-    const setupAlert = document.getElementById("gasSetupAlert");
-    const recheckBtn = document.getElementById("gasRecheckBtn");
-    let setupAutoTimer = null;
-    let checkingState = false;
-
-    function stopSetupAutoWatch() {
-      if (setupAutoTimer) {
-        clearInterval(setupAutoTimer);
-        setupAutoTimer = null;
+  async function checkGasConnection(deadline = Date.now() + 120000) {
+    gasEl("gasRecheckBtn").disabled = true;
+    try {
+      const res = await apiCall("state");
+      if (!res.ok) throw new Error();
+      // Only routeState_ supplies these fixed UI messages. Never echo transport errors.
+      const { connected, pair_status: status, pair_message: message } = res.data;
+      if (!connected) {
+        if (status === "pending" && Date.now() < deadline) {
+          showPairStatus(message || "PC와 연결 중…", true);
+          setTimeout(() => checkGasConnection(deadline), 5000);
+          return;
+        }
+        if (!status) return showPairStatus("연결을 기다리고 있어요.");
+        const retry = "PC에서 새 QR을 만들어 다시 찍어 주세요.";
+        return showPairStatus(["expired", "invalid", "failed"].includes(status) && message || retry);
       }
-    }
-
-    async function checkAndEnterIfConnected(manualClick) {
-      if (checkingState) return false;
-      checkingState = true;
-      if (manualClick && recheckBtn) {
-        recheckBtn.disabled = true;
-        recheckBtn.textContent = "연결 상태 확인 중…";
-      }
-      try {
-        const res = await apiCall("state");
-        const st = (res && res.data) || {};
-        if (st.prefs) {
-          if (st.prefs.theme) applyGasTheme(st.prefs.theme);
-          if (st.prefs.notifications) state.notifications = Object.assign(state.notifications, st.prefs.notifications);
-        }
-        if (st.connected) {
-          stopSetupAutoWatch();
-          showGasScreen("chat");
-          setDeviceMode(safeGetStorage(DEVICE_STORAGE_KEY, "desktop"));
-          await startChatScreen();
-          if (manualClick) showToast("PC에서 저장된 연결을 확인했습니다.");
-          return true;
-        }
-        if (manualClick && setupAlert) {
-          setupAlert.className = "inline-banner is-error";
-          setupAlert.textContent = "아직 이 구글 계정에 연결 정보가 없습니다. ① PC와 핸드폰이 같은 구글 계정인지 확인하거나 ② PC /mobile-setup에서 먼저 연결해 주세요.";
-          setupAlert.hidden = false;
-        }
-      } catch (err) {
-        if (manualClick && setupAlert) {
-          setupAlert.className = "inline-banner is-error";
-          setupAlert.textContent = "확인 실패: " + ((err && err.message) || "오류");
-          setupAlert.hidden = false;
-        }
-      } finally {
-        checkingState = false;
-        if (manualClick && recheckBtn) {
-          recheckBtn.disabled = false;
-          recheckBtn.textContent = "연결 상태 새로고침";
-        }
-      }
-      return false;
-    }
-
-    function startSetupAutoWatch() {
-      stopSetupAutoWatch();
-      setupAutoTimer = setInterval(() => {
-        if (!document.hidden && setupView && !setupView.hidden) {
-          checkAndEnterIfConnected(false);
-        }
-      }, 4000);
-    }
-
-    if (recheckBtn) {
-      recheckBtn.addEventListener("click", () => {
-        if (setupAlert) { setupAlert.hidden = true; setupAlert.textContent = ""; }
-        checkAndEnterIfConnected(true);
-      });
-    }
-    window.addEventListener("pageshow", () => {
-      if (setupView && !setupView.hidden) checkAndEnterIfConnected(false);
-    });
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && setupView && !setupView.hidden) checkAndEnterIfConnected(false);
-    });
-
-    if (setupForm) {
-      setupForm.addEventListener("submit", async (ev) => {
-        ev.preventDefault();
-        if (setupAlert) { setupAlert.hidden = true; setupAlert.textContent = ""; }
-        const folderUrl = (document.getElementById("gasFolderInput").value || "").trim();
-        const secret = (document.getElementById("gasSecretInput").value || "").trim();
-        const mobileKey = (document.getElementById("gasMobileKeyInput").value || "").trim();
-        try {
-          const res = await apiCall("connect", { folder_url: folderUrl, secret, mobile_user_key: mobileKey }, { method: "POST" });
-          if (!res.ok) {
-            if (setupAlert) {
-              setupAlert.className = "inline-banner is-error";
-              setupAlert.textContent = (res.data && res.data.error) || "연결하지 못했습니다.";
-              setupAlert.hidden = false;
-            }
-            return;
-          }
-          stopSetupAutoWatch();
-          document.getElementById("gasSecretInput").value = "";
-          document.getElementById("gasMobileKeyInput").value = "";
-          showGasScreen("chat");
-          setDeviceMode(safeGetStorage(DEVICE_STORAGE_KEY, "desktop"));
-          await startChatScreen();
-          showToast((res.data && res.data.message) || "연결되었습니다.");
-        } catch (err) {
-          if (setupAlert) {
-            setupAlert.className = "inline-banner is-error";
-            setupAlert.textContent = (err && err.message) || "연결 오류";
-            setupAlert.hidden = false;
-          }
-        }
-      });
-    }
-
-    const okInitial = await checkAndEnterIfConnected(false);
-    if (!okInitial) {
-      showGasScreen("setup");
-      startSetupAutoWatch();
+      const prefs = res.data.prefs || {};
+      if (prefs.theme) applyGasTheme(prefs.theme);
+      document.documentElement.dataset.fontSize = prefs.font_size || BOOT.font_size || "medium";
+      Object.assign(state.notifications, prefs.notifications || {});
+      showGasScreen("chat");
+      rememberGasPage("list", true);
+      await startChatScreen();
+      if (status === "connected") showToast(message || "연결됨");
+    } catch (_) {
+      showPairStatus("연결 상태를 확인하지 못했습니다.");
     }
   }
 
+  function bootGasApp() {
+    applyGasTheme(safeGetStorage("2gtalk_theme", BOOT.theme || "light"));
+    state.userName = BOOT.user_name || "사용자";
+    state.notifications = { ...BOOT.notifications };
+    state.avatars = Object.assign(Object.create(null), BOOT.avatars);
+    try {
+      const local = JSON.parse(safeGetStorage(gasPeopleKey, "null"));
+      if (local?.userName && Array.isArray(local.agents) && local.agents.length) {
+        state.userName = local.userName;
+        gasAgents = local.agents;
+        Object.assign(state.avatars, local.avatars);
+      }
+    } catch (_) { /* use the PC defaults */ }
+    bindGasChromeEvents();
+    gasEl("gasRecheckBtn").onclick = () => checkGasConnection();
+    checkGasConnection();
+  }
+
   if (IS_GAS) {
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", bootGasApp);
-    } else {
-      bootGasApp();
-    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootGasApp);
+    else bootGasApp();
   }
 })();

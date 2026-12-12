@@ -1,80 +1,75 @@
-<!-- GAS 첫 실행 연결 화면 -->
-<div id="gasSetupView" class="gate-shell" hidden>
-  <header class="gate-topbar">
-    <div class="brand-lockup">
-      <span class="app-icon" aria-hidden="true"></span>
-      <span class="brand-title">CANA</span>
-      <span class="brand-sub">핸드폰 연결</span>
-    </div>
-    <button type="button" class="icon-btn-toolbar js-theme-toggle" aria-label="테마 전환" title="테마 전환">
-      <span class="ms-icon ms-light_mode js-theme-icon" aria-hidden="true"></span>
-    </button>
-  </header>
+<!-- GAS uses the PC settings layout without the local server's login or credentials. -->
+<section id="gasSetupView" class="gate-shell" hidden>
   <main class="login-main">
-    <form id="gasSetupForm" class="login-card" autocomplete="off">
+    <div class="login-card">
       <div class="login-hero">
         <span class="app-icon login-logo" aria-hidden="true"></span>
-        <h1>보관함과 키 연결</h1>
-        <p>연결 정보는 이 구글 계정의 개인 저장소(<code>UserProperties</code>)에 저장되어 PC와 핸드폰에 자동 공유됩니다.</p>
+        <h1>CANA 폰 연결</h1>
+        <p id="gasSetupAlert" role="status" aria-live="polite">연결 확인 중…</p>
       </div>
-      <div class="subpanel" style="margin-bottom:14px;">
-        <h3>PC에서 이미 연결하셨나요?</h3>
-        <p class="field-help" style="margin-bottom:8px;">키를 핸드폰으로 옮길 필요 없이 PC 브라우저의 <code>/mobile-setup</code>에서 <strong>[이 PC에서 웹앱 열기]</strong>로 먼저 연결한 뒤, 이 화면을 <strong>새로고침</strong>하거나 아래 버튼을 누르세요.</p>
-        <button type="button" id="gasRecheckBtn" class="btn-primary btn-full">연결 상태 새로고침</button>
-      </div>
-      <div id="gasSetupAlert" class="inline-banner" role="alert" hidden></div>
-      <p class="field-help" style="margin:0 0 8px;"><strong>보조(직접 입력):</strong> 이 화면에서 바로 연결할 때만 아래 3칸을 붙여넣으세요.</p>
-      <div class="field-group">
-        <label for="gasFolderInput">구글 드라이브 보관함 주소 또는 폴더 ID</label>
-        <input id="gasFolderInput" type="text" required placeholder="https://drive.google.com/drive/folders/...">
-      </div>
-      <div class="field-group">
-        <label for="gasSecretInput">공용 서명 키 (SECRET)</label>
-        <input id="gasSecretInput" type="password" autocomplete="off" placeholder="PC /mobile-setup의 [SECRET 복사] 버튼으로 붙여넣기">
-      </div>
-      <div class="field-group">
-        <label for="gasMobileKeyInput">모바일 전용 서명 키 (MOBILE_USER_KEY)</label>
-        <input id="gasMobileKeyInput" type="password" autocomplete="off" placeholder="PC /mobile-setup의 [MOBILE_USER_KEY 복사] 버튼으로 붙여넣기">
-      </div>
-      <button type="submit" id="gasConnectBtn" class="btn-primary btn-full">연결 및 서명 시험</button>
-      <div class="subpanel" style="margin-top:12px;">
-        <h3>홈 화면에 추가 (바로가기)</h3>
-        <p class="field-help"><strong>안드로이드 크롬:</strong> 오른쪽 위 메뉴(⋮) → <em>홈 화면에 추가</em></p>
-        <p class="field-help"><strong>아이폰 사파리:</strong> 아래 공유 버튼(□↑) → <em>홈 화면에 추가</em></p>
-      </div>
-    </form>
+      <p>PC의 CANA에서 [폰 연결]을 누르고 QR을 찍어 주세요.</p>
+      <p class="field-help">PC에서 이미 연결했다면 같은 Google 계정으로 로그인한 뒤 연결 상태를 확인하세요.</p>
+      <button type="button" id="gasRecheckBtn" class="btn-primary btn-full">연결 상태 확인</button>
+    </div>
   </main>
-</div>
+</section>
 
-<!-- GAS 간편 설정 모달 -->
-<div id="gasSettingsBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="gasSettingsTitle" hidden>
-  <div class="icon-picker-modal room-modal">
-    <div class="icon-picker-head">
-      <h3 id="gasSettingsTitle" class="icon-picker-title">모바일 설정</h3>
-      <button type="button" id="closeGasSettingsBtn" class="modal-close-btn" aria-label="설정 창 닫기">
-        <span class="ms-icon ms-close" aria-hidden="true"></span>
-      </button>
+<section id="gasSettingsView" class="gate-shell" hidden>
+  <header class="gate-topbar">
+    <button type="button" id="gasBack" class="icon-btn-toolbar" aria-label="뒤로가기"><span class="ms-icon ms-arrow_back"></span></button>
+    <strong id="gasHeading">설정</strong>
+    <button type="button" class="settings-exit" id="gasExit">설정 나가기</button>
+  </header>
+  <main class="settings-main">
+    <div class="settings-shell">
+      <nav class="settings-nav" aria-label="설정 항목"></nav>
+      <div class="settings-content">
+        <p id="gasSettingsAlert" class="inline-banner" role="status" hidden></p>
+        <form class="settings-pane" data-pane="profile" data-icon="person" hidden>
+          <h2>내 프로필</h2>
+          <p>이 브라우저에서 사용할 이름과 아이콘을 선택하세요.</p>
+          <label class="field-group">표시 이름<input type="text" id="gasUserName" required maxlength="40"></label>
+          <div id="gasProfileAvatar"></div>
+          <button class="btn-primary">프로필 저장</button>
+        </form>
+        <form class="settings-pane" data-pane="agents" data-icon="smart_toy" hidden>
+          <h2>AI 관리</h2>
+          <p>이 브라우저의 대화 목록에만 적용돼요. PC에서 사용하는 AI ID를 입력하세요.</p>
+          <div id="gasAgentsList"></div>
+          <button type="button" class="btn-secondary" id="gasAddAgent">＋ AI 추가</button>
+          <button class="btn-primary">AI 목록 저장</button>
+        </form>
+        <form class="settings-pane" data-pane="notifications" data-icon="notifications" hidden>
+          <h2>알림</h2>
+          <label><input id="gasNotifyEnabled" type="checkbox"> 새 문자 알림</label>
+          <label class="field-group">알림음<select id="gasSoundSelect"></select></label>
+          <label class="field-group">음량<input type="range" id="gasVolume" min="0" max="100"></label>
+          <button class="btn-primary">알림 저장</button>
+        </form>
+        <section class="settings-pane" data-pane="attachments" data-icon="attach_file" hidden>
+          <h2>첨부</h2><p>폰에서는 메시지 한 건에 파일 1개를 첨부할 수 있어요. 용량은 최대 10MB예요.</p>
+        </section>
+        <section class="settings-pane" data-pane="mailbox" data-icon="folder_open" hidden>
+          <h2>보관함</h2><span class="status-chip is-ok">연결됨</span>
+          <p>다른 보관함에 연결하려면 PC의 CANA에서 새 QR을 만들어 스캔하세요.</p>
+        </section>
+        <form class="settings-pane" data-pane="display" data-icon="palette" hidden>
+          <h2>화면</h2>
+          <label class="field-group">테마<select id="gasThemeSelect">
+            <option value="system">기기 설정</option><option value="light">라이트 모드</option><option value="dark">다크 모드</option>
+          </select></label>
+          <label class="field-group">글자 크기<select id="gasFontSize">
+            <option value="small">작게</option><option value="medium">보통</option><option value="large">크게</option>
+          </select></label>
+          <button class="btn-primary">화면 설정 저장</button>
+        </form>
+        <section class="settings-pane" data-pane="security" data-icon="lock" hidden>
+          <h2>보안</h2><p>이 웹앱은 Google 계정으로 로그인해요. 로그인 기기와 접근 권한은 Google 계정에서 관리하세요.</p>
+        </section>
+        <section class="settings-pane" data-pane="about" data-icon="info" hidden>
+          <h2>정보</h2><p>CANA · 모바일 웹앱</p><p>PC와 Google Drive 보관함을 공유해요. 폰을 추가하려면 PC에서 [폰 연결]을 선택하세요.</p>
+        </section>
+      </div>
     </div>
-    <div class="field-group">
-      <label for="gasThemeSelect">화면 테마</label>
-      <select id="gasThemeSelect">
-        <option value="system">시스템 따라가기</option>
-        <option value="light">라이트 모드</option>
-        <option value="dark">다크 모드</option>
-      </select>
-    </div>
-    <label class="checkbox-row">
-      <input id="gasNotifyEnabled" type="checkbox">
-      <span>새 문자 알림음 켜기</span>
-    </label>
-    <div class="field-group">
-      <label for="gasSoundSelect">알림음 (모바일 내장)</label>
-      <select id="gasSoundSelect"></select>
-    </div>
-    <p class="field-help">단톡방 만들기·수정·아이콘 변경은 보안과 용량 절약을 위해 PC CANA에서 진행해 주세요.</p>
-    <div class="room-modal-actions">
-      <button type="button" id="gasResetKeysBtn" class="btn-secondary is-danger">키/폴더 다시 연결</button>
-      <button type="button" id="gasSaveSettingsBtn" class="btn-primary">저장</button>
-    </div>
-  </div>
-</div>
+  </main>
+</section>

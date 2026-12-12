@@ -1598,6 +1598,33 @@ class TwoGTalkHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True, "value": val})
             return
 
+        if route == "/api/mobile/pair-qr":
+            if not self._is_true_local_request():
+                self._send_json(403, {"ok": False, "error": "PC(127.0.0.1)에서만 폰 연결 QR을 만들 수 있습니다."})
+                return
+            cpath = _config_path(self.server.cfg)
+            if cpath.is_file():
+                self.server.cfg.update(g.load_config(cpath))
+            cfg = self.server.cfg
+            ok_drive, resolved_mb = g.is_drive_mailbox(cfg.get("mailbox", ""))
+            if not ok_drive:
+                self._send_json(400, {"ok": False, "error": f"로컬 보관함({resolved_mb})은 핸드폰에서 접속할 수 없습니다. 구글 드라이브 폴더로 설정한 뒤 다시 시도해 주세요."})
+                return
+            try:
+                g.ensure_mobile_keys(cfg)
+                bundle = g.build_mobile_bundle(cfg)
+                deployed = bool(cfg.get("mobile_web_app_url")) and cfg.get("mobile_deployed_sha") == g.mobile_bundle_sha(bundle["bundle_dir"])
+                if not deployed and g.deploy_mobile(cfg, False) != 0:
+                    self._send_json(500, {"ok": False, "error": "구글 웹앱 배포에 실패했습니다. 터미널에서 `twogphone.py mobile deploy`를 실행해 안내를 확인해 주세요(처음 한 번 `clasp login` 필요)."})
+                    return
+                code = g.create_mobile_pair(cfg)  # deploy_mobile already saved the URL into cfg
+            except (OSError, ValueError) as err:
+                self._send_json(500, {"ok": False, "error": f"폰 연결 QR을 만들지 못했습니다: {err}"})
+                return
+            url = str(cfg.get("mobile_web_app_url") or "")
+            self._send_json(200, {"ok": True, "qr_url": f"{url}?pair={code}", "expires_sec": g.MOBILE_PAIR_TTL_SEC})
+            return
+
         if route == "/api/mobile/rotate":
             if not self._is_true_local_request():
                 self._send_json(403, {"ok": False, "error": "PC(127.0.0.1)에서만 재발급할 수 있습니다."})

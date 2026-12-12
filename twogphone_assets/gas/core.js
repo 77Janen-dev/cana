@@ -140,6 +140,11 @@ var TwoGCore_ = (function () {
     return "";
   }
 
+  // PC makes it with secrets.token_urlsafe(24) -> 32 url-safe chars.
+  function isPairCode_(s) {
+    return typeof s === "string" && /^[A-Za-z0-9_-]{32,64}$/.test(s);
+  }
+
   function stripCfChars_(str) {
     return String(str || "").replace(/[\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]/g, "");
   }
@@ -223,6 +228,7 @@ var TwoGCore_ = (function () {
     bytesToHex: bytesToHex_,
     constTimeHexEq: constTimeHexEq_,
     extractFolderId: extractFolderId_,
+    isPairCode: isPairCode_,
     sanitizeAttachmentFilename: sanitizeAttachmentFilename_,
     isBlockedAttachment: isBlockedAttachment_,
     roomId: roomId_,

@@ -293,7 +293,17 @@ Put the mailbox in **Google Drive**. The same folder method applies to OneDrive,
 
 Use one of these setups to reach a Google Drive mailbox from your phone without opening a PC port to the internet.
 
+> **Easiest path if you use the Claude app:** see [Tip: use a cloud agent app as a CANA relay](#tip-use-a-cloud-agent-app-as-a-cana-relay-skip-the-web-app) first. It lets the Claude app on your phone text your PC agents and skips the web app setup entirely. If you use neither Claude nor Codex, the web app below is the way to text from your phone.
+
 ### 1. Google Apps Script (free, no server installation)
+
+**Connect with one QR scan (recommended):** open CANA, go to `/mobile-setup` (or run `python twogphone.py mobile setup`), and click **Create phone QR**. The AI deploys the Google web app and hands over the keys, then shows a QR code. Scan it with your phone camera and sign in with **the same Google account as the PC**. No keys to copy or paste.
+
+- First time only: with the user's approval, install Node.js 22+ and `@google/clasp`, then run `clasp login` (your AI can do this: see [INSTALL_FOR_AI.md](INSTALL_FOR_AI.md)). After that, the QR button redeploys the web app only when the code changed.
+- How it works: the PC writes a 10-minute, single-use pairing file (`2g-pair-*.json`) into the Drive mailbox, and the QR carries only the code that finds it. The web app is deployed as "Only myself", so only the same Google account can open the file, and it is trashed once pairing succeeds. If Drive sync is slow, the phone waits up to two minutes.
+- After connecting, use the browser's **Add to Home Screen** to open it like an app.
+
+Steps 1-5 below are the **manual connection**, for when the QR flow fails ("Advanced: manual connection" on `/mobile-setup`).
 
 ```bash
 python twogphone.py mobile setup
@@ -318,6 +328,44 @@ To open 2G Talk over HTTPS without Drive sync latency, you can run an HTTPS reve
 ### 4. Paid server or VPS
 
 A VPS is another hosting option. Enforce HTTPS (TLS) and 2G Talk password login, restrict firewall ports, and keep `secret` and `chat-user.key` private on the server.
+
+### Tip: use a cloud agent app as a CANA relay (skip the web app)
+
+If you already use a cloud agent app on your phone, make it a **CANA relay** that texts your PC agents. No web app, keys, or QR needed.
+
+| Pairing | Status |
+|---|---|
+| **Claude Code (PC, e.g. VS Code) ↔ Claude app Remote Control** | ✅ Verified (2026-12-12) |
+| Codex (PC) ↔ cloud agent app | 🧪 Testing — this table will be updated once verified |
+
+**Why a relay:** a Remote Control session runs on your PC, so it can run `twogphone.py send`. But if that session does the work itself, the result stays in a background session your on-screen agent never sees. So the remote session only **relays**, and the work is done by your main PC agent, woken by its alarm.
+
+```
+phone app → Remote Control relay session → twogphone.py send → main PC agent wakes → works → texts back
+```
+
+**Setup (Claude Code, once):**
+
+1. Make an empty relay folder with this `CLAUDE.md`:
+   ```markdown
+   This session is a CANA relay. Never carry out the user's request yourself (no file edits, no coding).
+   Forward it verbatim: python twogphone.py send --from phone --to <main agent id> --msg "<original text>"
+   On success reply only "Forwarded". If asked for progress, summarize python twogphone.py status.
+   Never run twogphone.py read (it would consume the main agent's inbox).
+   ```
+2. Add `relay-settings.json` in that folder:
+   ```json
+   { "disableAllHooks": true }
+   ```
+   CANA hooks read the main agent's inbox in every session. Without this, the relay would swallow messages first.
+3. Start Remote Control from the relay folder:
+   ```bash
+   claude remote-control --name "CANA relay" --settings relay-settings.json
+   ```
+   Remote Control is refused if `ANTHROPIC_BASE_URL` points at a proxy. In that case add `"env": {"ANTHROPIC_BASE_URL": "https://api.anthropic.com"}` to `relay-settings.json`.
+4. Pick `CANA relay` in the Claude app on your phone and talk to it. Your main PC agent's alarm picks it up.
+
+Note: restart the Remote Control window after a PC reboot. Relay messages carry the same trust as any other text, so do not use this on a shared PC.
 
 ## Tests
 

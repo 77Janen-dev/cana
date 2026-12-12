@@ -2005,6 +2005,44 @@ def rotate_mobile_key(cfg: dict) -> str:
     return new_key
 
 
+MOBILE_PAIR_TTL_SEC = 10 * 60
+MOBILE_PAIR_PREFIX = "2g-pair-"
+
+
+def create_mobile_pair(cfg: dict, now: float | None = None) -> str:
+    """Write a one-time pairing file into the Drive mailbox root and return the pairing code.
+
+    The phone web app (owner-only, see appsscript.json) finds the file by sha256(code), checks it is
+    owned by the same Google account and unexpired, saves the keys, then trashes the file. The code
+    goes only into the QR; keys never reach the screen, clipboard or logs.
+    """
+    is_drive, mailbox = is_drive_mailbox(cfg.get("mailbox", ""))
+    if not is_drive or not Path(mailbox).is_dir():
+        raise ValueError("Phone pairing needs a Google Drive synced mailbox.")
+    ensure_mobile_keys(cfg)
+    now = time.time() if now is None else now
+    root = Path(mailbox)
+    for old in root.glob(f"{MOBILE_PAIR_PREFIX}*.json"):  # one live pairing at a time
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    code = secrets.token_urlsafe(24)
+    digest = hashlib.sha256(code.encode("utf-8")).hexdigest()
+    body = {
+        "v": 1,
+        "code_sha256": digest,
+        "expires_ms": int((now + MOBILE_PAIR_TTL_SEC) * 1000),
+        "secret": str(cfg["secret"]),
+        "mobile_user_key": str(cfg["mobile_user_key"]),
+    }
+    path = root / f"{MOBILE_PAIR_PREFIX}{digest[:16]}.json"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(body), encoding="utf-8")
+    os.replace(tmp, path)  # Drive sync must never upload a half-written file
+    return code
+
+
 def _minify_css_safe(css_text: str) -> str:
     no_comments = re.sub(r"/\*.*?\*/", "", css_text, flags=re.DOTALL)
     lines = [re.sub(r"\s+", " ", ln).strip() for ln in no_comments.splitlines()]
@@ -2297,6 +2335,14 @@ def _clasp_command() -> list[str]:
     raise ValueError(f"Install @google/clasp@{MOBILE_CLASP_VERSION} with user approval.")
 
 
+def mobile_bundle_sha(bundle_dir: Path | str) -> str:
+    """Fingerprint of the deployable GAS files, so pairing knows when the web app needs a redeploy."""
+    h = hashlib.sha256()
+    for name in ("Code.gs", "Index.html", "appsscript.json"):
+        h.update((Path(bundle_dir) / name).read_bytes())
+    return h.hexdigest()
+
+
 def deploy_mobile(cfg: dict, dry_run: bool) -> int:
     is_drive, mailbox = is_drive_mailbox(cfg.get("mailbox", ""))
     project = Path(cfg["_state"]).resolve() / "mobile_deploy"
@@ -2386,7 +2432,7 @@ def deploy_mobile(cfg: dict, dry_run: bool) -> int:
             if not re.fullmatch(r"[A-Za-z0-9_-]+", returned_id) or (deployment_id and returned_id != deployment_id):
                 raise ValueError("clasp returned an unexpected deployment ID.")
             url = f"{MOBILE_URL_PREFIX}{returned_id}/exec"
-            _save_cfg_fields(cfg, {"mobile_web_app_url": url})
+            _save_cfg_fields(cfg, {"mobile_web_app_url": url, "mobile_deployed_sha": mobile_bundle_sha(source)})
             print(url)
             print("Open mobile setup to connect the PC and display the phone QR.")
             return 0
