@@ -443,7 +443,9 @@
   function resetNewAgent() {
     const id = document.getElementById("setNewAgentId");
     const name = document.getElementById("setNewAgentName");
-    id.value = name.value = document.getElementById("setNewAgentEngine").value = "";
+    const engine = document.getElementById("setNewAgentEngine");
+    id.value = name.value = engine.value = document.getElementById("setNewAgentRole").value = "";
+    engine.hidden = true;
     newAvatar = null;
     bindAvatar(document.getElementById("setNewAgentIcon"), null, "새 AI", (item) => {
       const previous = iconChoices.get(newAvatar);
@@ -848,6 +850,12 @@
       }
     });
 
+    document.getElementById("setNewAgentRole").addEventListener("change", (ev) => {
+      const custom = document.getElementById("setNewAgentEngine");
+      custom.hidden = ev.target.value !== "__custom";
+      if (!custom.hidden) custom.focus();
+    });
+
     document.getElementById("setAddAgentBtn").addEventListener("click", () => {
       const idEl = document.getElementById("setNewAgentId");
       const nameEl = document.getElementById("setNewAgentName");
@@ -866,7 +874,8 @@
         return;
       }
       showBanner(alert, "", "");
-      settingsAgents.push({ id, name, engine: engEl.value.trim() });
+      const role = document.getElementById("setNewAgentRole").value;
+      settingsAgents.push({ id, name, engine: role === "__custom" ? engEl.value.trim() : role });
       avatarChanges[id] = newAvatar || "badge";
       resetNewAgent();
       renderSettingsAgents();

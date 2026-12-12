@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><rect y="-960" width="960" height="960" rx="216" fill="#6640a9"/><path fill="#fff" transform="translate(96 -96) scale(.8)" d="M480-120q-151 0-255.5-104.5T120-480q0-138 90-239.5T440-838q13-2 23 3.5t16 14.5q6 9 6.5 21t-7.5 23q-17 26-25.5 55t-8.5 61q0 90 63 153t153 63q31 0 61.5-9t54.5-25q11-7 22.5-6.5T819-479q10 5 15.5 15t3.5 24q-14 138-117.5 229T480-120Zm0-80q88 0 158-48.5T740-375q-20 5-40 8t-40 3q-123 0-209.5-86.5T364-660q0-20 3-40t8-40q-78 32-126.5 102T200-480q0 116 82 198t198 82Zm-10-270Z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><!-- cana-glass -->
+<defs>
+<linearGradient id="body" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#d7cdea" stop-opacity=".96"/><stop offset=".3" stop-color="#8b66cc" stop-opacity=".95"/><stop offset=".62" stop-color="#5c36a0" stop-opacity=".98"/><stop offset=".88" stop-color="#8b66cc" stop-opacity=".97"/><stop offset="1" stop-color="#d7cdea" stop-opacity=".92"/></linearGradient>
+<linearGradient id="wall" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#8b66cc"/><stop offset=".45" stop-color="#5c36a0"/><stop offset=".8" stop-color="#3a2460"/><stop offset="1" stop-color="#8b66cc"/></linearGradient>
+<linearGradient id="rim" x1=".18" y1=".05" x2=".85" y2=".9"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#fff" stop-opacity=".85"/><stop offset=".55" stop-color="#fff" stop-opacity=".12"/><stop offset=".83" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity=".92"/></linearGradient>
+<linearGradient id="light" x1="0" y1=".3" x2="1" y2=".65"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".18" stop-color="#fff" stop-opacity=".16"/><stop offset=".55" stop-color="#fff" stop-opacity=".02"/><stop offset=".78" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>
+<clipPath id="inside"><rect x="5" y="4" width="54" height="54" rx="16"/></clipPath>
+<filter id="lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1.4" stdDeviation="1.1" flood-color="#3a2460" flood-opacity=".55"/></filter>
+</defs>
+<g fill="url(#wall)"><rect x="5" y="7.2" width="54" height="54" rx="16"/><rect x="5" y="5.9" width="54" height="54" rx="16"/></g>
+<g fill="url(#body)"><rect x="5" y="4" width="54" height="54" rx="16"/></g>
+<g clip-path="url(#inside)">
+<path d="M0 0H64V15Q46 17.5 32 22.5T0 31Z" fill="url(#light)"/>
+<svg x="5" y="4" width="54" height="54" viewBox="0 -960 960 960" overflow="visible" filter="url(#lift)"><path fill="#fff" transform="translate(96 -96) scale(.8)" d="M480-120q-151 0-255.5-104.5T120-480q0-138 90-239.5T440-838q13-2 23 3.5t16 14.5q6 9 6.5 21t-7.5 23q-17 26-25.5 55t-8.5 61q0 90 63 153t153 63q31 0 61.5-9t54.5-25q11-7 22.5-6.5T819-479q10 5 15.5 15t3.5 24q-14 138-117.5 229T480-120Zm0-80q88 0 158-48.5T740-375q-20 5-40 8t-40 3q-123 0-209.5-86.5T364-660q0-20 3-40t8-40q-78 32-126.5 102T200-480q0 116 82 198t198 82Zm-10-270Z"/></svg>
+<path d="M14 9.2H40M10 30v-7" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>
+</g>
+<rect x="5" y="4" width="54" height="54" rx="16" fill="none" stroke="url(#rim)" stroke-width="1.3"/>
+</svg>

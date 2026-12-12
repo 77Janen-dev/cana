@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#1e293b"/><rect x="16" y="20" width="32" height="26" rx="8" fill="#38bdf8"/><circle cx="26" cy="33" r="4" fill="#0f172a"/><circle cx="38" cy="33" r="4" fill="#0f172a"/><rect x="26" y="40" width="12" height="3" rx="1.5" fill="#0f172a"/><line x1="32" y1="12" x2="32" y2="20" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="11" r="3" fill="#facc15"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><!-- cana-glass -->
+<defs>
+<linearGradient id="body" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#d1d9e6" stop-opacity=".96"/><stop offset=".3" stop-color="#7490be" stop-opacity=".95"/><stop offset=".62" stop-color="#456291" stop-opacity=".98"/><stop offset=".88" stop-color="#7490be" stop-opacity=".97"/><stop offset="1" stop-color="#d1d9e6" stop-opacity=".92"/></linearGradient>
+<linearGradient id="wall" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#7490be"/><stop offset=".45" stop-color="#456291"/><stop offset=".8" stop-color="#2d3d58"/><stop offset="1" stop-color="#7490be"/></linearGradient>
+<linearGradient id="rim" x1=".18" y1=".05" x2=".85" y2=".9"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#fff" stop-opacity=".85"/><stop offset=".55" stop-color="#fff" stop-opacity=".12"/><stop offset=".83" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity=".92"/></linearGradient>
+<linearGradient id="light" x1="0" y1=".3" x2="1" y2=".65"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".18" stop-color="#fff" stop-opacity=".16"/><stop offset=".55" stop-color="#fff" stop-opacity=".02"/><stop offset=".78" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>
+<clipPath id="inside"><rect x="5" y="4" width="54" height="54" rx="16"/></clipPath>
+<filter id="lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1.4" stdDeviation="1.1" flood-color="#2d3d58" flood-opacity=".55"/></filter>
+</defs>
+<g fill="url(#wall)"><rect x="5" y="7.2" width="54" height="54" rx="16"/><rect x="5" y="5.9" width="54" height="54" rx="16"/></g>
+<g fill="url(#body)"><rect x="5" y="4" width="54" height="54" rx="16"/></g>
+<g clip-path="url(#inside)">
+<path d="M0 0H64V15Q46 17.5 32 22.5T0 31Z" fill="url(#light)"/>
+<svg x="5" y="4" width="54" height="54" viewBox="0 0 64 64" overflow="visible" filter="url(#lift)"><rect x="16" y="20" width="32" height="26" rx="8" fill="#38bdf8"/><circle cx="26" cy="33" r="4" fill="#0f172a"/><circle cx="38" cy="33" r="4" fill="#0f172a"/><rect x="26" y="40" width="12" height="3" rx="1.5" fill="#0f172a"/><line x1="32" y1="12" x2="32" y2="20" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="11" r="3" fill="#facc15"/></svg>
+<path d="M14 9.2H40M10 30v-7" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>
+</g>
+<rect x="5" y="4" width="54" height="54" rx="16" fill="none" stroke="url(#rim)" stroke-width="1.3"/>
+</svg>

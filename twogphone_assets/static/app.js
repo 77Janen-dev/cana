@@ -1516,12 +1516,9 @@
   // Smallest inner size that still shows the whole mockup for each mode (frame + bezel + toolbar).
   // Width never below 700: style.css drops the mockup and the mode switcher under 700px (isSinglePaneViewport).
   const MODE_MIN_INNER = { phone: [700, 760], tablet: [900, 760], desktop: [1000, 640] };
-  let minWindowBusy = false;
+  let minWindowTimer = 0;
 
-  // App window (--app) only: grow back to the chosen mode's size instead of squashing the frame.
-  // Browsers ignore resizeTo in normal tabs, so this is a no-op there; real touch devices are skipped.
-  function enforceModeMinWindow() {
-    if (IS_GAS || minWindowBusy || isNativeTouchDevice()) return;
+  function growToModeMin() {
     const min = MODE_MIN_INNER[state.device];
     if (!min) return;
     const needW = Math.max(0, min[0] - window.innerWidth);
@@ -1529,11 +1526,19 @@
     if (!needW && !needH) return;
     const maxW = (window.screen && window.screen.availWidth) || Infinity;
     const maxH = (window.screen && window.screen.availHeight) || Infinity;
-    minWindowBusy = true;
     try {
       window.resizeTo(Math.min(maxW, window.outerWidth + needW), Math.min(maxH, window.outerHeight + needH));
     } catch (_) { /* not allowed here */ }
-    setTimeout(() => { minWindowBusy = false; }, 150);
+  }
+
+  // App window (--app) only: grow back to the chosen mode's size instead of squashing the frame.
+  // Windows ignores resizeTo while the user is still dragging the border, so retry once the drag stops.
+  // Browsers ignore resizeTo in normal tabs, so this is a no-op there; real touch devices are skipped.
+  function enforceModeMinWindow() {
+    if (IS_GAS || isNativeTouchDevice()) return;
+    growToModeMin();
+    // a held drag sends no resize event after release, so keep checking (two number compares per tick)
+    if (!minWindowTimer) minWindowTimer = setInterval(growToModeMin, 700);
   }
 
   /* AI 프로필 모달 */

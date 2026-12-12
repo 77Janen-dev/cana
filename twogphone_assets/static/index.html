@@ -623,10 +623,30 @@
             <div id="setAgentsList" class="agent-editor-list"></div>
             <h3>AI 추가</h3>
             <button type="button" class="btn-secondary settings-avatar" id="setNewAgentIcon">아이콘 선택</button>
-            <div class="agent-add-row">
-              <input id="setNewAgentId" type="text" placeholder="ID (예: deepseek)" aria-label="추가할 AI ID">
-              <input id="setNewAgentName" type="text" placeholder="이름 (예: 딥시크)" aria-label="추가할 AI 이름">
-              <input id="setNewAgentEngine" type="text" placeholder="종류/역할" aria-label="추가할 AI 종류">
+            <div class="agent-add-form">
+              <label class="agent-add-field">
+                <span class="agent-add-label">표시 이름 <small>대화방에 보이는 이름</small></span>
+                <input id="setNewAgentName" type="text" maxlength="40" placeholder="예: 딥시크">
+              </label>
+              <label class="agent-add-field">
+                <span class="agent-add-label">ID <small>영문·숫자, 보관함에서 쓰는 고유 키</small></span>
+                <input id="setNewAgentId" type="text" maxlength="40" placeholder="예: deepseek" spellcheck="false" autocapitalize="off">
+              </label>
+              <label class="agent-add-field">
+                <span class="agent-add-label">역할</span>
+                <select id="setNewAgentRole">
+                  <option value="">선택 안 함</option>
+                  <option value="플래너">플래너 (기획)</option>
+                  <option value="익스큐터">익스큐터 (실행)</option>
+                  <option value="워커">워커 (작업)</option>
+                  <option value="리뷰어">리뷰어 (검수)</option>
+                  <option value="리서처">리서처 (조사)</option>
+                  <option value="디자이너">디자이너</option>
+                  <option value="어시스턴트">어시스턴트</option>
+                  <option value="__custom">직접 입력…</option>
+                </select>
+                <input id="setNewAgentEngine" type="text" maxlength="40" placeholder="역할 직접 입력" aria-label="역할 직접 입력" hidden>
+              </label>
               <button type="button" id="setAddAgentBtn" class="btn-secondary">
                 <span class="ms-icon ms-add" aria-hidden="true"></span>
                 <span>추가</span>

@@ -1699,7 +1699,9 @@ button, input, select, textarea {
 .field-group input[type="number"],
 .field-group input[type="time"],
 .field-group select,
-.agent-add-row input {
+.agent-add-row input,
+.agent-add-form input,
+.agent-add-form select {
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--border-color);
@@ -3843,8 +3845,27 @@ button:focus-visible {
 #settingsIcons .icon-choice-card { justify-content: center; min-height: 76px; padding: 6px 2px; }
 #settingsIcons .icon-choice-name { overflow-wrap: anywhere; }
 #settingsIcons .icon-choice-card:last-child { color: var(--accent); font-weight: 700; border-style: dashed; }
+/* AI 추가: 칸마다 제목을 붙여 이름·ID·역할을 구분 */
+.agent-add-form {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr auto;
+  align-items: start;
+  gap: 10px;
+  margin-bottom: var(--sp-4);
+}
+.agent-add-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.agent-add-field input, .agent-add-field select { width: 100%; min-width: 0; }
+.agent-add-label { font-size: var(--fs-sm); font-weight: 700; color: var(--text-secondary); }
+.agent-add-label small { display: block; font-weight: 500; color: var(--text-muted, var(--text-secondary)); opacity: .8; }
+#setNewAgentId { font-family: ui-monospace, Consolas, monospace; font-size: var(--fs-sm); }
+.agent-add-form #setAddAgentBtn { height: 40px; align-self: end; }
+.agent-add-label { min-height: 2.6em; }
 @media (max-width: 820px) {
   #settingsView .settings-shell { grid-template-rows: auto 1fr; }
+  .agent-add-form { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .agent-add-form { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   #settingsView .brand-sub { display: none; }
