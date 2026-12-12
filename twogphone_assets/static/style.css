@@ -3788,3 +3788,67 @@ button:focus-visible {
 
 }
 /* GAS_PC_ONLY_END */
+
+/* === settings v2 (루션) === */
+#settingsView .settings-exit {
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 8px;
+  min-height: 40px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#settingsView .settings-exit:hover { text-decoration: underline; }
+#settingsView .gate-topbar .settings-exit { margin-left: auto; }
+#settingsView .settings-pane h2, .settings-icon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#settingsView .settings-pane .settings-exit { color: var(--accent); }
+#settingsView .settings-shell { min-width: 0; }
+#settingsView .settings-nav, #settingsView .agent-add-row input { min-width: 0; }
+#settingsView .settings-avatar { padding: 4px 10px; min-height: 44px; margin-bottom: 14px; }
+#settingsView .agent-editor-item, .agent-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+#settingsView .agent-editor-meta { flex: 1 1 72px; }
+#settingsView .agent-editor-item .settings-avatar { margin: 0; padding: 2px; width: 46px; }
+.agent-confirm { color: var(--danger-fg); font-size: var(--fs-sm); }
+.agent-confirm button { padding: 6px 10px; }
+#settingsIcons {
+  width: min(610px, 94vw);
+  padding: 16px;
+  border-radius: var(--r-xl);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-bg);
+  color: var(--text-primary);
+}
+#settingsIcons::backdrop { background: rgba(5, 17, 38, .46); }
+.settings-icon-head h3 { margin: 0; }
+#settingsIcons .icon-picker-grid {
+  margin-top: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  max-height: min(62dvh, 540px);
+}
+#settingsIcons .icon-choice-card { justify-content: center; min-height: 76px; padding: 6px 2px; }
+#settingsIcons .icon-choice-name { overflow-wrap: anywhere; }
+#settingsIcons .icon-choice-card:last-child { color: var(--accent); font-weight: 700; border-style: dashed; }
+@media (max-width: 820px) {
+  #settingsView .settings-shell { grid-template-rows: auto 1fr; }
+}
+@media (max-width: 600px) {
+  #settingsView .brand-sub { display: none; }
+  #settingsView .settings-main { padding: 8px; }
+  #settingsView .settings-pane h2 { font-size: var(--fs-md); }
+  #settingsView .settings-content { padding: 12px; }
+}

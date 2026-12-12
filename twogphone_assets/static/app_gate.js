@@ -210,7 +210,7 @@
     ],
   };
 
-  function renderAgentEditor(containerEl, list, onChange) {
+  function renderAgentEditor(containerEl, list, onChange, withIcons = false) {
     containerEl.textContent = "";
     if (!list.length) {
       const empty = document.createElement("p");
@@ -222,6 +222,15 @@
     list.forEach((ag, idx) => {
       const row = document.createElement("div");
       row.className = "agent-editor-item";
+      if (withIcons) {
+        const pick = document.createElement("button");
+        pick.type = "button";
+        pick.className = "btn-secondary settings-avatar";
+        bindAvatar(pick, avatarChanges[ag.id] || savedAvatars[ag.id], ag.name, (item) => {
+          avatarChanges[ag.id] = item.value;
+        });
+        row.appendChild(pick);
+      }
       const meta = document.createElement("div");
       meta.className = "agent-editor-meta";
       const strong = document.createElement("strong");
@@ -240,8 +249,28 @@
       icon.setAttribute("aria-hidden", "true");
       delBtn.appendChild(icon);
       delBtn.addEventListener("click", () => {
-        list.splice(idx, 1);
-        onChange();
+        const actions = document.createElement("div");
+        actions.className = "agent-confirm";
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "btn-secondary";
+        cancel.textContent = "취소";
+        cancel.onclick = () => {
+          actions.replaceWith(delBtn);
+          delBtn.focus();
+        };
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "btn-danger-ghost";
+        remove.textContent = "삭제";
+        remove.onclick = () => {
+          if (withIcons) delete avatarChanges[ag.id];
+          list.splice(idx, 1);
+          onChange();
+        };
+        actions.append(ag.name + " 삭제할까요?", cancel, remove);
+        delBtn.replaceWith(actions);
+        cancel.focus();
       });
 
       row.appendChild(meta);
@@ -345,10 +374,90 @@
 
   /* ── 설정 화면 (8개 탭) ── */
   let settingsAgents = [];
+  let savedAvatars, avatarChanges, profileAvatar, newAvatar;
+  const iconChoices = new Map();
+
+  function iconThumb(item) {
+    const img = document.createElement("img");
+    img.className = "icon-choice-thumb" + (item.mono ? " is-mono-brand" : "");
+    img.alt = "";
+    img.src = "/static/icons/" + item.file;
+    return img;
+  }
+
+  function bindAvatar(button, value, owner, onPick) {
+    const item = iconChoices.get(value);
+    const label = item ? item.name : value?.startsWith("custom:") ? "업로드한 이미지" : "아이콘 선택";
+    button.replaceChildren();
+    if (item) button.append(iconThumb(item));
+    else if (value?.startsWith("custom:")) {
+      const img = document.createElement("img");
+      img.src = "/api/avatars/" + encodeURIComponent(value.slice(7));
+      img.alt = "";
+      img.className = "icon-choice-thumb";
+      button.append(img);
+    }
+    if (button.id) button.append(label + " ▾");
+    else if (!button.childElementCount) button.textContent = Array.from(owner)[0] || "+";
+    button.title = owner + " 아이콘 변경 · " + label;
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-haspopup", "dialog");
+    button.onclick = () => {
+      const dialog = document.getElementById("settingsIcons");
+      const grid = dialog.querySelector(".icon-picker-grid");
+      const fill = (other) => {
+        document.getElementById("settingsIconTitle").textContent = other ? "기타 아이콘" : "아이콘 선택";
+        grid.replaceChildren();
+        for (const choice of iconChoices.values()) {
+          if (choice.value.startsWith("mascot:") !== other) continue;
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "icon-choice-card";
+          card.classList.toggle("is-selected", value === choice.value);
+          card.setAttribute("aria-pressed", String(value === choice.value));
+          const name = document.createElement("span");
+          name.className = "icon-choice-name";
+          name.textContent = choice.name;
+          card.append(iconThumb(choice), name);
+          card.onclick = () => {
+            dialog.close();
+            bindAvatar(button, choice.value, owner, onPick);
+            onPick(choice);
+          };
+          grid.append(card);
+        }
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "icon-choice-card";
+        more.textContent = other ? "← 브랜드" : "기타";
+        more.onclick = () => fill(!other);
+        grid.append(more);
+        grid.scrollTop = 0;
+        if (dialog.open) grid.firstElementChild.focus();
+      };
+      fill(false);
+      dialog.showModal();
+    };
+  }
+
+  function resetNewAgent() {
+    const id = document.getElementById("setNewAgentId");
+    const name = document.getElementById("setNewAgentName");
+    id.value = name.value = document.getElementById("setNewAgentEngine").value = "";
+    newAvatar = null;
+    bindAvatar(document.getElementById("setNewAgentIcon"), null, "새 AI", (item) => {
+      const previous = iconChoices.get(newAvatar);
+      newAvatar = item.value;
+      const brand = item.value.startsWith("brand:");
+      if (!id.value || id.value === previous?.id) id.value = brand ? item.id : "";
+      if (!name.value || name.value === previous?.name) name.value = brand ? item.name : "";
+      if (!brand) name.focus();
+    });
+  }
 
   function renderSettingsAgents() {
     const agContainer = document.getElementById("setAgentsList");
-    renderAgentEditor(agContainer, settingsAgents, renderSettingsAgents);
+    renderAgentEditor(agContainer, settingsAgents, renderSettingsAgents, true);
   }
 
   function renderSessionsList(rows) {
@@ -407,18 +516,38 @@
 
   async function openSettings(initialTab) {
     showView("settings");
+    resetNewAgent();
+    document.getElementById("setMailboxResult").hidden = true;
+    const content = document.querySelector(".settings-content");
+    content.inert = true;
     const alertEl = document.getElementById("settingsAlert");
     showBanner(alertEl, "", "");
     try {
-      const [setResp, sessResp] = await Promise.all([
+      const [setResp, sessResp, catalog] = await Promise.all([
         fetch("/api/settings", { cache: "no-store" }),
         fetch("/api/auth/sessions", { cache: "no-store" }),
+        fetch("/static/icons/index.json").then((r) => r.json()).catch(() => null),
       ]);
       if (setResp.status === 401) {
         showView("login");
         return;
       }
       const s = await setResp.json();
+      if (catalog) {
+        for (const group of ["brands", "mascots", "symbols"]) {
+          for (const item of catalog[group] || []) {
+            const value = (group === "brands" ? "brand:" : "mascot:") + item.id;
+            iconChoices.set(value, { ...item, value });
+          }
+        }
+      }
+      if (!iconChoices.size) showBanner(alertEl, "아이콘 목록을 불러오지 못했습니다.", "error");
+      savedAvatars = Object.assign(Object.create(null), s.avatars);
+      avatarChanges = Object.create(null);
+      profileAvatar = undefined;
+      bindAvatar(document.getElementById("setProfileIcon"), savedAvatars.boss, "내 프로필", (item) => {
+        profileAvatar = item.value;
+      });
       document.getElementById("setUserName").value = s.user_name || "사용자";
       settingsAgents = Array.isArray(s.agents) ? s.agents.slice() : [];
       renderSettingsAgents();
@@ -467,6 +596,7 @@
         const sessData = await sessResp.json();
         renderSessionsList(sessData.sessions || []);
       }
+      content.inert = false;
     } catch (_) {
       showBanner(alertEl, "설정을 불러오지 못했습니다.", "error");
     }
@@ -683,7 +813,22 @@
     });
 
     document.getElementById("openSettingsBtn").addEventListener("click", () => openSettings("profile"));
-    document.getElementById("settingsBackBtn").addEventListener("click", () => enterChat());
+    document.getElementById("settingsIconClose").onclick = () => document.getElementById("settingsIcons").close();
+    document.querySelectorAll(".settings-pane").forEach((pane) => {
+      const back = document.createElement("button");
+      back.type = "button";
+      back.className = "settings-exit";
+      back.dataset.settingsExit = "";
+      back.textContent = "← 설정 나가기";
+      pane.querySelector("h2").append(back);
+    });
+    document.querySelectorAll("#settingsBackBtn, [data-settings-exit]").forEach((btn) => {
+      btn.title = "저장하지 않은 변경을 버리고 채팅으로 돌아가기";
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#settingsView input[type=password]").forEach((el) => { el.value = ""; });
+        enterChat();
+      });
+    });
     document.getElementById("logoutBtn").addEventListener("click", async () => {
       await fetch("/api/auth/logout", { method: "POST", headers: chat().buildPostHeaders(), body: "{}" }).catch(() => {});
       showView("login");
@@ -694,28 +839,42 @@
     });
 
     document.getElementById("saveProfileBtn").addEventListener("click", async () => {
-      const res = await saveSettingsTab("profile", { user_name: document.getElementById("setUserName").value });
-      if (res) chat().state.userName = res.user_name;
+      const res = await saveSettingsTab("profile", {
+        user_name: document.getElementById("setUserName").value, avatar: profileAvatar,
+      });
+      if (res) {
+        chat().state.userName = res.user_name;
+        chat().state.avatars = res.avatars;
+      }
     });
 
     document.getElementById("setAddAgentBtn").addEventListener("click", () => {
       const idEl = document.getElementById("setNewAgentId");
       const nameEl = document.getElementById("setNewAgentName");
       const engEl = document.getElementById("setNewAgentEngine");
-      const id = idEl.value.trim().toLowerCase().replace(/[^a-z0-9_.-]+/g, "-");
+      const id = idEl.value.trim().toLowerCase().replace(/[^a-z0-9_.-]+/g, "-").replace(/^-+|-+$/g, "");
       const name = nameEl.value.trim() || id;
-      if (!id) return;
-      if (!settingsAgents.some((a) => a.id === id)) {
-        settingsAgents.push({ id, name, engine: engEl.value.trim() });
+      const alert = document.getElementById("settingsAlert");
+      if (!id || ["group", "boss", "all", "user", "system"].includes(id) || settingsAgents.some((a) => a.id === id)) {
+        showBanner(alert, "사용 가능한 새 AI ID를 입력하세요.", "error");
+        idEl.focus();
+        return;
       }
-      idEl.value = "";
-      nameEl.value = "";
-      engEl.value = "";
+      if (newAvatar?.startsWith("mascot:") && !nameEl.value.trim()) {
+        showBanner(alert, "기타 아이콘을 사용할 AI 이름을 입력하세요.", "error");
+        nameEl.focus();
+        return;
+      }
+      showBanner(alert, "", "");
+      settingsAgents.push({ id, name, engine: engEl.value.trim() });
+      avatarChanges[id] = newAvatar || "badge";
+      resetNewAgent();
       renderSettingsAgents();
     });
 
     document.getElementById("saveAgentsBtn").addEventListener("click", async () => {
-      await saveSettingsTab("agents", { agents: settingsAgents });
+      const res = await saveSettingsTab("agents", { agents: settingsAgents, avatars: avatarChanges });
+      if (res) chat().state.avatars = res.avatars;
     });
 
     document.getElementById("setNotifyVolume").addEventListener("input", (ev) => {

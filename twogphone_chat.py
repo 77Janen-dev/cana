@@ -162,7 +162,7 @@ def _valid_avatar_value(cfg, val: str) -> bool:
         return any(b.get("id") == bid for b in cat.get("brands", []))
     if val.startswith("mascot:"):
         mid = val[len("mascot:"):]
-        return any(m.get("id") == mid for m in cat.get("mascots", []))
+        return any(m.get("id") == mid for group in ("mascots", "symbols") for m in cat.get(group, []))
     if val.startswith("custom:"):
         fname = val[len("custom:"):]
         if not re.fullmatch(r"[A-Za-z0-9_.-]{1,120}", fname) or ".." in fname:
@@ -1331,6 +1331,7 @@ class TwoGTalkHandler(BaseHTTPRequestHandler):
                     "mailbox": mb,
                     "mailbox_connected": mb_ok,
                     "secret_set": bool(self.server.cfg.get("secret")),
+                    "mobile_web_app_url": str(self.server.cfg.get("mobile_web_app_url") or ""),
                     "agents": list(participants(self.server.cfg).values()),
                     "notifications": prefs.get("notifications"),
                     "attachments": prefs.get("attachments"),
@@ -1714,8 +1715,14 @@ class TwoGTalkHandler(BaseHTTPRequestHandler):
             if not name:
                 self._send_json(400, {"ok": False, "error": "표시 이름을 입력해 주세요."})
                 return
-            save_prefs(self.server.cfg, {"user_name": name})
-            self._send_json(200, {"ok": True, "user_name": name})
+            patch = {"user_name": name}
+            if "avatar" in body:
+                if not _valid_avatar_value(self.server.cfg, body["avatar"]):
+                    self._send_json(400, {"ok": False, "error": "사용할 수 없는 프로필 아이콘입니다."})
+                    return
+                patch["avatars"] = {"boss": body["avatar"]}
+            prefs = save_prefs(self.server.cfg, patch)
+            self._send_json(200, {"ok": True, "user_name": name, "avatars": prefs["avatars"]})
             return
 
         if tab == "agents":
@@ -1727,9 +1734,19 @@ class TwoGTalkHandler(BaseHTTPRequestHandler):
             if not cleaned:
                 self._send_json(400, {"ok": False, "error": "AI를 최소 1명 이상 남겨 주세요."})
                 return
+            avatars = body.get("avatars", {})
+            ids = {ag["id"] for ag in cleaned}
+            if not isinstance(avatars, dict) or any(
+                key not in ids or not _valid_avatar_value(self.server.cfg, val)
+                for key, val in avatars.items()
+            ):
+                self._send_json(400, {"ok": False, "error": "AI와 아이콘 선택을 확인해 주세요."})
+                return
+            patch = {"avatars": avatars}
+            _apply_default_agent_avatars(self.server.cfg, cleaned, patch)
             _save_runtime_config(self.server.cfg, {"agents": cleaned})
-            _apply_default_agent_avatars(self.server.cfg, cleaned)
-            self._send_json(200, {"ok": True, "agents": cleaned, "avatars": load_prefs(self.server.cfg).get("avatars", {})})
+            prefs = save_prefs(self.server.cfg, patch)
+            self._send_json(200, {"ok": True, "agents": cleaned, "avatars": prefs["avatars"]})
             return
 
         if tab == "notifications":

@@ -560,5 +560,13 @@
       ],
       "license": "MIT"
     }
+  ],
+  "symbols": [
+    {"id": "person", "name": "사람", "file": "mascots/person.svg", "keywords": ["사람", "person"], "license": "Apache-2.0 (Material Symbols, modified)"},
+    {"id": "bolt", "name": "번개", "file": "mascots/bolt.svg", "keywords": ["번개", "bolt"], "license": "Apache-2.0 (Material Symbols, modified)"},
+    {"id": "dark_mode", "name": "달", "file": "mascots/dark_mode.svg", "keywords": ["달", "dark_mode"], "license": "Apache-2.0 (Material Symbols, modified)"},
+    {"id": "light_mode", "name": "해", "file": "mascots/light_mode.svg", "keywords": ["해", "light_mode"], "license": "Apache-2.0 (Material Symbols, modified)"},
+    {"id": "palette", "name": "팔레트", "file": "mascots/palette.svg", "keywords": ["팔레트", "palette"], "license": "Apache-2.0 (Material Symbols, modified)"},
+    {"id": "smart_toy", "name": "로봇 얼굴", "file": "mascots/smart_toy.svg", "keywords": ["로봇 얼굴", "smart_toy"], "license": "Apache-2.0 (Material Symbols, modified)"}
   ]
 }

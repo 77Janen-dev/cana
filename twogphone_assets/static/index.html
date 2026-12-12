@@ -559,6 +559,7 @@
         <span class="brand-title">설정</span>
         <span class="brand-sub">CANA 환경 및 보안 관리</span>
       </div>
+      <button type="button" class="settings-exit" data-settings-exit>취소</button>
       <button type="button" class="icon-btn-toolbar js-theme-toggle" aria-label="밝게/어둡게 테마 빠른 전환" title="테마 전환">
         <span class="ms-icon ms-light_mode js-theme-icon" aria-hidden="true"></span>
       </button>
@@ -595,11 +596,19 @@
 
         <section class="settings-content" aria-live="polite">
           <div id="settingsAlert" class="inline-banner" role="alert" hidden></div>
+          <dialog id="settingsIcons" aria-labelledby="settingsIconTitle">
+            <div class="settings-icon-head">
+              <h3 id="settingsIconTitle">아이콘 선택</h3>
+              <button type="button" class="btn-secondary" id="settingsIconClose">닫기</button>
+            </div>
+            <div class="icon-picker-grid"></div>
+          </dialog>
 
           <!-- 탭 1: 내 프로필 -->
           <div class="settings-pane" data-tab-pane="profile">
             <h2>내 프로필</h2>
-            <p class="step-lead">대화방과 발신자 이름에 표시될 내 이름을 설정합니다.</p>
+            <p class="step-lead">대화방에 표시할 이름과 아이콘을 선택하세요.</p>
+            <button type="button" class="btn-secondary settings-avatar" id="setProfileIcon">아이콘 선택</button>
             <div class="field-group">
               <label for="setUserName">표시 이름</label>
               <input id="setUserName" type="text" maxlength="40" placeholder="사용자">
@@ -610,8 +619,10 @@
           <!-- 탭 2: AI 관리 -->
           <div class="settings-pane" data-tab-pane="agents" hidden>
             <h2>AI 관리</h2>
-            <p class="step-lead">대화방에 참여할 AI 목록을 추가하거나 삭제합니다. (브랜드 아이콘 선택은 다음 단계에서 확장됩니다)</p>
+            <p class="step-lead">아이콘을 눌러 변경하세요. 추가·삭제한 내용은 AI 목록을 저장하면 적용됩니다.</p>
             <div id="setAgentsList" class="agent-editor-list"></div>
+            <h3>AI 추가</h3>
+            <button type="button" class="btn-secondary settings-avatar" id="setNewAgentIcon">아이콘 선택</button>
             <div class="agent-add-row">
               <input id="setNewAgentId" type="text" placeholder="ID (예: deepseek)" aria-label="추가할 AI ID">
               <input id="setNewAgentName" type="text" placeholder="이름 (예: 딥시크)" aria-label="추가할 AI 이름">
@@ -831,6 +842,15 @@
           <!-- 탭 8: 정보 -->
           <div class="settings-pane" data-tab-pane="about" hidden>
             <h2>CANA 정보</h2>
+            <div class="field-group mobile-qr-box">
+              <label>휴대폰으로 접속</label>
+              <div id="setMobileQrWrap" hidden>
+                <canvas id="setMobileQrCanvas" width="224" height="224" style="display:block;width:200px;height:200px;border-radius:12px;" aria-label="휴대폰 접속 QR 코드"></canvas>
+                <p class="field-help">휴대폰 카메라로 찍으면 CANA 모바일 웹앱이 열립니다.</p>
+                <p id="setMobileQrUrl" class="field-help mobile-qr-url"></p>
+              </div>
+              <p id="setMobileQrEmpty" class="field-help" hidden>모바일 웹앱 주소가 아직 저장되지 않았습니다. PC 터미널에서 <code>twogphone.py mobile deploy</code>로 배포하면 주소가 저장되어 여기에 QR이 나옵니다. 직접 배포했다면 <a href="/mobile-setup">모바일 설정</a> 화면에 주소를 붙여 넣어 QR을 볼 수 있습니다.</p>
+            </div>
             <dl class="summary-dl">
               <dt>버전</dt><dd id="aboutVersion">0.1.0</dd>
               <dt>라이선스</dt><dd>MIT License (2G Phone / 2G톡)</dd>
@@ -843,6 +863,8 @@
       </div>
     </main>
   </div>
+  <script src="/static/vendor/qrcode.js"></script>
+  <script src="/static/settings_qr.js"></script>
   <!-- GAS_PC_ONLY_END -->
 
   <!-- 짧은 토스트 -->

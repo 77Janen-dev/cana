@@ -1440,6 +1440,11 @@
   function isNativeTouchDevice() {
     const mm = (q) => Boolean(window.matchMedia && window.matchMedia(q).matches);
     if (mm("(hover: none) and (pointer: coarse)")) return true;
+    // iPad (Safari says "Macintosh") and pen/keyboard tablets report pointer: fine, so check the platform too
+    const ua = navigator.userAgent || "";
+    const uaMobile = navigator.userAgentData ? navigator.userAgentData.mobile : false;
+    if (uaMobile || /Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+    if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return true;
     return Boolean(navigator.maxTouchPoints > 0 && !mm("(pointer: fine)"));
   }
 
@@ -1505,6 +1510,30 @@
     if (els.msgInput) {
       renderChatHeaderAndComposer();
     }
+    enforceModeMinWindow();
+  }
+
+  // Smallest inner size that still shows the whole mockup for each mode (frame + bezel + toolbar).
+  // Width never below 700: style.css drops the mockup and the mode switcher under 700px (isSinglePaneViewport).
+  const MODE_MIN_INNER = { phone: [700, 760], tablet: [900, 760], desktop: [1000, 640] };
+  let minWindowBusy = false;
+
+  // App window (--app) only: grow back to the chosen mode's size instead of squashing the frame.
+  // Browsers ignore resizeTo in normal tabs, so this is a no-op there; real touch devices are skipped.
+  function enforceModeMinWindow() {
+    if (IS_GAS || minWindowBusy || isNativeTouchDevice()) return;
+    const min = MODE_MIN_INNER[state.device];
+    if (!min) return;
+    const needW = Math.max(0, min[0] - window.innerWidth);
+    const needH = Math.max(0, min[1] - window.innerHeight);
+    if (!needW && !needH) return;
+    const maxW = (window.screen && window.screen.availWidth) || Infinity;
+    const maxH = (window.screen && window.screen.availHeight) || Infinity;
+    minWindowBusy = true;
+    try {
+      window.resizeTo(Math.min(maxW, window.outerWidth + needW), Math.min(maxH, window.outerHeight + needH));
+    } catch (_) { /* not allowed here */ }
+    setTimeout(() => { minWindowBusy = false; }, 150);
   }
 
   /* AI 프로필 모달 */
@@ -2273,6 +2302,7 @@
     window.addEventListener("resize", () => {
       syncNativePhoneShell();
       renderChatHeaderAndComposer();
+      enforceModeMinWindow();
     });
 
     // 핸드폰 뒤로가기 버튼 (대화창 -> 방 목록)
