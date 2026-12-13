@@ -1825,6 +1825,7 @@
       let list;
       if (IS_GAS) {
         const seenMap = (res.data && res.data.last_seen) || {};
+        gasSeenIds = Object.keys(seenMap).filter((id) => /^[a-z0-9][a-z0-9_.-]{0,39}$/.test(id));
         list = gasAgents.map((ag) => {
           const ts = seenMap[ag.id] || "";
           const tsMs = ts ? Date.parse(ts.replace(" ", "T")) : 0;
@@ -2711,6 +2712,8 @@
   const gasEl = (id) => document.getElementById(id);
   const gasPeopleKey = "2gtalk_people_" + (BOOT.agents || []).map((a) => a.id).join(",");
   let gasAgents = BOOT.agents || [];
+  let gasSeenIds = [];
+  let gasIcons = {};
   let gasPane = "";
   let gasPage = "list";
 
@@ -2772,7 +2775,8 @@
     row.className = "gas-avatar-choices";
     row.setAttribute("role", "group");
     row.setAttribute("aria-label", "아이콘 선택");
-    const choices = Object.keys(BOOT.avatars_data || {}).filter((v) => /^(brand|mascot|custom):/.test(v));
+    const choices = [...new Set([...Object.keys(gasIcons), ...Object.keys(BOOT.avatars_data || {})])]
+      .filter((v) => /^(brand|mascot|custom):/.test(v));
     const current = state.avatars[id] || (defaultBrandForAgent(id) ? "brand:" + defaultBrandForAgent(id) : "badge");
     row.dataset.avatar = choices.includes(current) ? current : "badge";
     for (const value of ["badge", ...choices]) {
@@ -2783,7 +2787,8 @@
       else {
         const img = document.createElement("img");
         img.src = BOOT.avatars_data[value];
-        img.alt = value.startsWith("custom:") ? "사용자 이미지" : value.split(":")[1];
+        img.alt = gasIcons[value]?.name || (value.startsWith("custom:") ? "사용자 이미지" : value.split(":")[1]);
+        btn.title = img.alt;
         btn.append(img);
       }
       btn.onclick = () => {
@@ -2797,23 +2802,47 @@
   }
 
   function appendGasAgent(agent) {
-    const row = document.createElement("fieldset");
-    row.className = "field-group";
-    const id = document.createElement("input");
-    id.type = "text";
-    id.placeholder = "AI ID";
-    id.setAttribute("aria-label", "AI ID");
-    id.required = true;
+    const row = gasEl("gasAgentFields").content.firstElementChild.cloneNode(true);
+    const { preset, agentId: id, displayName: name, role, customRole } = row.elements;
+    const options = new Map(BOOT.agents.map((a) => [a.id, a]));
+    for (const key of gasSeenIds) {
+      if (!options.has(key)) options.set(key, { id: key, name: key });
+    }
+    for (const a of gasAgents) options.set(a.id, a);
+    preset.add(new Option("AI를 선택하세요", ""));
+    for (const a of options.values()) {
+      const label = a.name === a.id ? a.id : a.name + " (" + a.id + ")";
+      preset.add(new Option(label, a.id));
+    }
+    preset.add(new Option("직접 입력…", "__custom"));
+    preset.value = agent.id || "";
+    preset.disabled = Boolean(agent.id);
     id.value = agent.id || "";
-    id.readOnly = Boolean(agent.id);
-    id.maxLength = 40;
-    const name = document.createElement("input");
-    name.type = "text";
-    name.placeholder = "표시 이름";
-    name.setAttribute("aria-label", "AI 이름");
-    name.required = true;
-    name.maxLength = 40;
+    id.disabled = true;
     name.value = agent.name || "";
+    const setRole = (value) => {
+      role.value = value || "";
+      const custom = role.selectedIndex < 0;
+      if (custom) role.value = "__custom";
+      customRole.value = custom ? value : "";
+      role.onchange();
+    };
+    role.onchange = () => {
+      customRole.parentElement.hidden = role.value !== "__custom";
+      customRole.required = !customRole.parentElement.hidden;
+    };
+    setRole(agent.engine);
+    const icons = row.querySelector("details");
+    icons.append(avatarChoices(id.value));
+    preset.onchange = () => {
+      const chosen = options.get(preset.value);
+      id.disabled = id.parentElement.hidden = preset.value !== "__custom";
+      id.value = chosen?.id || "";
+      name.value = chosen?.name || "";
+      setRole(chosen?.engine);
+      icons.querySelector(".gas-avatar-choices").replaceWith(avatarChoices(id.value));
+      if (!id.disabled) id.focus();
+    };
     const remove = document.createElement("button");
     remove.className = "btn-danger-ghost";
     remove.type = "button";
@@ -2829,9 +2858,9 @@
       remove.textContent = "목록에서 삭제할까요?";
     };
     cancel.onclick = () => { cancel.hidden = true; remove.textContent = "삭제"; };
-    row.append(id, name, avatarChoices(id.value), remove, cancel);
+    row.append(remove, cancel);
     gasEl("gasAgentsList").append(row);
-    if (!agent.id) id.focus();
+    if (!agent.id) preset.focus();
   }
 
   function openGasSettings(pane = "") {
@@ -2873,14 +2902,15 @@
       agents = [];
       const seen = new Set(["boss", "group", "user", "system", "all"]);
       for (const row of gasEl("gasAgentsList").children) {
-        const [idField, nameField] = row.querySelectorAll("input");
-        const id = idField.value.trim().toLowerCase();
-        const name = nameField.value.trim();
+        const fields = row.elements;
+        const id = fields.agentId.value.trim().toLowerCase();
+        const name = fields.displayName.value.trim();
+        const engine = fields.role.value === "__custom" ? fields.customRole.value.trim() : fields.role.value;
         if (!name || !/^[a-z0-9][a-z0-9_.-]{0,39}$/.test(id) || seen.has(id)) {
           return "이름과 중복되지 않는 영문·숫자 AI ID를 확인하세요.";
         }
         seen.add(id);
-        agents.push({ ...gasAgents.find((a) => a.id === id), id, name });
+        agents.push({ ...gasAgents.find((a) => a.id === id), id, name, engine });
         avatars[id] = row.querySelector(".gas-avatar-choices").dataset.avatar;
       }
       if (!agents.length) return "대화할 AI를 한 명 이상 남겨 주세요.";
@@ -2998,6 +3028,10 @@
         return showPairStatus(["expired", "invalid", "failed"].includes(status) && message || retry);
       }
       const prefs = res.data.prefs || {};
+      gasIcons = res.data.icons || {};
+      for (const [ref, icon] of Object.entries(gasIcons)) {
+        if (icon.src) BOOT.avatars_data[ref] = icon.src;
+      }
       if (prefs.theme) applyGasTheme(prefs.theme);
       document.documentElement.dataset.fontSize = prefs.font_size || BOOT.font_size || "medium";
       Object.assign(state.notifications, prefs.notifications || {});

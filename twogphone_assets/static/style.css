@@ -3897,6 +3897,12 @@ button:focus-visible {
 #gasSettingsView .field-group { min-width: 0; margin: 16px 0; }
 #gasSettingsView fieldset { border: 1px solid var(--border-subtle); padding: 12px; border-radius: 14px; }
 #gasSettingsView input[readonly] { background: var(--surface-subtle); }
+#gasAgentsList label:not([hidden]) { display:grid; gap:4px; min-width:0; }
+#gasAgentsList :is(input,select) { width:100%; min-width:0; box-sizing:border-box; font-size:16px; }
+#gasAgentsList summary { cursor:pointer; padding:12px 0; color:var(--accent); }
+#gasAgentsList fieldset { display:grid; gap:10px; }
+#gasProfileAvatar .gas-avatar-choices { max-height:42vh; overflow-y:auto; }
+.gas-avatar-choices button { display:grid; place-items:center; }
 .gas-avatar-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
 .gas-avatar-choices button { padding: 5px; border-radius: 12px; border: 2px solid transparent; background: var(--surface-subtle); color: var(--text-primary); cursor: pointer; min-height: 46px; }
 .gas-avatar-choices [aria-pressed=true] { border-color: var(--accent); }

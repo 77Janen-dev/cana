@@ -284,6 +284,7 @@ function routeState_() {
   return {
     ok: true,
     connected: Boolean(c.secret && c.mobileKey && c.folderId),
+    icons: c.secret && c.mobileKey && c.folderId && typeof MOBILE_ICONS_ !== "undefined" ? MOBILE_ICONS_ : {},
     secret_set: Boolean(c.secret),
     mobile_key_set: Boolean(c.mobileKey),
     folder_id_set: Boolean(c.folderId),

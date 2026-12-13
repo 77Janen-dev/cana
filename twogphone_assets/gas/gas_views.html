@@ -29,12 +29,23 @@
           <h2>내 프로필</h2>
           <p>이 브라우저에서 사용할 이름과 아이콘을 선택하세요.</p>
           <label class="field-group">표시 이름<input type="text" id="gasUserName" required maxlength="40"></label>
+          <strong>아이콘 선택</strong>
           <div id="gasProfileAvatar"></div>
           <button class="btn-primary">프로필 저장</button>
         </form>
         <form class="settings-pane" data-pane="agents" data-icon="smart_toy" hidden>
           <h2>AI 관리</h2>
-          <p>이 브라우저의 대화 목록에만 적용돼요. PC에서 사용하는 AI ID를 입력하세요.</p>
+          <p>PC에 등록했거나 최근 문자를 보낸 AI를 선택하세요. 이 브라우저의 대화 목록에만 적용돼요.</p>
+          <template id="gasAgentFields">
+            <fieldset class="field-group">
+              <label>AI 선택<select name="preset" required></select></label>
+              <label hidden>AI ID<input type="text" name="agentId" required maxlength="40" autocapitalize="off" placeholder="PC에서 사용하는 ID"></label>
+              <label>표시 이름<input type="text" name="displayName" required maxlength="40"></label>
+              <label>역할<select name="role"><!-- GAS_ROLE_OPTIONS --></select></label>
+              <label hidden>역할 직접 입력<input type="text" name="customRole" maxlength="40"></label>
+              <details><summary>아이콘 선택</summary></details>
+            </fieldset>
+          </template>
           <div id="gasAgentsList"></div>
           <button type="button" class="btn-secondary" id="gasAddAgent">＋ AI 추가</button>
           <button class="btn-primary">AI 목록 저장</button>

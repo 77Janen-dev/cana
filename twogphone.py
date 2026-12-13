@@ -2132,6 +2132,55 @@ def _default_brand_id(ag: dict) -> str:
     return ""
 
 
+MOBILE_MAIL_NOTIFY_SCOPES = (
+    "https://www.googleapis.com/auth/script.send_mail",
+    "https://www.googleapis.com/auth/script.scriptapp",
+    "https://www.googleapis.com/auth/userinfo.email",
+)
+MOBILE_MAIL_NOTIFY_INTERVALS = (1, 5, 10, 15, 30)
+
+
+def _mobile_mail_notify_cfg(cfg: dict) -> dict | None:
+    raw = cfg.get("mobile_mail_notify")
+    if not isinstance(raw, dict) or not raw.get("enabled"):
+        return None
+    target = str(raw.get("target_agent") or "ruel").strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,39}", target):
+        raise ValueError("Invalid mobile_mail_notify.target_agent.")
+    subject = str(raw.get("subject") or "[CANA] 루엘 새 문자").strip()
+    if not subject or len(subject) > 120 or "\n" in subject or "\r" in subject:
+        raise ValueError("Invalid mobile_mail_notify.subject.")
+    try:
+        interval = int(raw.get("interval_minutes", 1))
+    except (TypeError, ValueError):
+        interval = 1
+    if interval not in MOBILE_MAIL_NOTIFY_INTERVALS:
+        interval = 1
+    relays = []
+    for item in raw.get("relay_senders") or []:
+        if not isinstance(item, dict):
+            continue
+        folder = str(item.get("folder") or "").strip()
+        sender_id = str(item.get("sender_id") or "").strip().lower()
+        owner_email = str(item.get("owner_email") or "").strip().lower()
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_.@-]{0,48}", folder) or ".." in folder:
+            raise ValueError("Invalid mobile_mail_notify.relay_senders.folder.")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,39}", sender_id) or sender_id in {"user", "boss", "system", "all", "group"}:
+            raise ValueError("Invalid mobile_mail_notify.relay_senders.sender_id.")
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", owner_email):
+            raise ValueError("Invalid mobile_mail_notify.relay_senders.owner_email.")
+        relays.append({"folder": folder, "sender_id": sender_id, "owner_email": owner_email})
+    out = {
+        "enabled": True,
+        "target_agent": target,
+        "subject": subject,
+        "interval_minutes": interval,
+    }
+    if relays:
+        out["relay_senders"] = relays
+    return out
+
+
 def build_mobile_bundle(cfg: dict) -> dict:
     assets_root = Path(__file__).resolve().parent / "twogphone_assets"
     static_dir = assets_root / "static"
@@ -2258,6 +2307,9 @@ def build_mobile_bundle(cfg: dict) -> dict:
     gas_views_html = (gas_dir / "gas_views.html").read_text(encoding="utf-8").strip()
 
     html = (static_dir / "index.html").read_text(encoding="utf-8")
+    # The role list is defined once, on the desktop settings page.
+    roles = html.split('<select id="setNewAgentRole">', 1)[1].split("</select>", 1)[0]
+    gas_views_html = gas_views_html.replace("<!-- GAS_ROLE_OPTIONS -->", roles)
     html = re.sub(r"<!--\s*GAS_PC_ONLY_BEGIN\s*-->.*?<!--\s*GAS_PC_ONLY_END\s*-->", "", html, flags=re.DOTALL)
     html = html.replace("{{CSRF_TOKEN_META}}", "")
     html = re.sub(r'<link\s+rel="(?:manifest|apple-touch-icon)"[^>]*>\s*', "", html)
@@ -2289,6 +2341,31 @@ def build_mobile_bundle(cfg: dict) -> dict:
 
     manifest_txt = (gas_dir / "appsscript.json").read_text(encoding="utf-8")
     code_gs_txt = (gas_dir / "core.js").read_text(encoding="utf-8").rstrip() + "\n\n" + (gas_dir / "Code.gs").read_text(encoding="utf-8")
+    mail_notify = _mobile_mail_notify_cfg(cfg)
+    if mail_notify:
+        manifest_obj = json.loads(manifest_txt)
+        scopes = list(manifest_obj.get("oauthScopes") or [])
+        for sc in MOBILE_MAIL_NOTIFY_SCOPES:
+            if sc not in scopes:
+                scopes.append(sc)
+        manifest_obj["oauthScopes"] = scopes
+        manifest_txt = json.dumps(manifest_obj, indent=2) + "\n"
+        code_gs_txt += (
+            "\nvar MOBILE_MAIL_NOTIFY_ = "
+            + json.dumps(mail_notify, ensure_ascii=False, separators=(",", ":"))
+            + ";\n"
+            + (gas_dir / "MailNotify.gs").read_text(encoding="utf-8")
+        )
+    # Supply the full built-in catalog with the connection response, outside the HTML size budget.
+    catalog = {}
+    icons = json.loads((static_dir / "icons/index.json").read_text(encoding="utf-8"))
+    for group in ("mascots", "symbols", "brands"):
+        prefix = "brand" if group == "brands" else "mascot"
+        for icon in icons[group]:
+            ref = f"{prefix}:{icon['id']}"
+            svg = static_dir / "icons" / icon["file"]
+            catalog[ref] = {"name": icon["name"], "src": "" if ref in avatars_data else _svg_data_uri(svg.read_bytes())}
+    code_gs_txt += "\nvar MOBILE_ICONS_ = " + json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + ";\n"
 
     (bundle_dir / "appsscript.json").write_text(manifest_txt, encoding="utf-8")
     (bundle_dir / "Code.gs").write_text(code_gs_txt, encoding="utf-8")

@@ -867,13 +867,16 @@
           <div class="settings-pane" data-tab-pane="about" hidden>
             <h2>CANA 정보</h2>
             <div class="field-group mobile-qr-box">
-              <label>휴대폰으로 접속</label>
-              <div id="setMobileQrWrap" hidden>
-                <canvas id="setMobileQrCanvas" width="224" height="224" style="display:block;width:200px;height:200px;border-radius:12px;" aria-label="휴대폰 접속 QR 코드"></canvas>
-                <p class="field-help">휴대폰 카메라로 찍으면 CANA 모바일 웹앱이 열립니다.</p>
+              <h3>폰 연결</h3>
+              <a class="btn-primary" href="/mobile-setup">새 폰 연결하기</a>
+              <p class="field-help">다음 화면에서 [폰 연결 QR 만들기]를 누르고 10분 안에 스캔하세요. PC와 같은 Google 계정으로 로그인하면 됩니다.</p>
+              <details id="setMobileQrWrap" hidden>
+                <summary>이미 연결한 폰에서 웹앱 다시 열기</summary>
+                <p class="field-help">아래 QR은 접속 전용입니다. 처음 연결할 때는 위의 [새 폰 연결하기]를 이용하세요.</p>
+                <canvas id="setMobileQrCanvas" width="224" height="224" style="display:block;width:200px;height:200px;border-radius:12px;" aria-label="연결된 폰의 웹앱 접속 QR"></canvas>
                 <p id="setMobileQrUrl" class="field-help mobile-qr-url"></p>
-              </div>
-              <p id="setMobileQrEmpty" class="field-help" hidden>모바일 웹앱 주소가 아직 저장되지 않았습니다. PC 터미널에서 <code>twogphone.py mobile deploy</code>로 배포하면 주소가 저장되어 여기에 QR이 나옵니다. 직접 배포했다면 <a href="/mobile-setup">모바일 설정</a> 화면에 주소를 붙여 넣어 QR을 볼 수 있습니다.</p>
+              </details>
+              <p id="setMobileQrEmpty" class="field-help" hidden>처음 연결할 때는 웹앱 준비에 1분 정도 걸릴 수 있습니다.</p>
             </div>
             <dl class="summary-dl">
               <dt>버전</dt><dd id="aboutVersion">0.1.0</dd>
