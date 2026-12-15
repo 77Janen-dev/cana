@@ -27,7 +27,7 @@ Your front-line AIs text each other, hand off batons, review each other's drafts
 
 CANA's chat interface (2G Talk) includes light and dark glass themes. Open an AI profile and choose **Change Icon** to search 36 brand icons. Closing a chat with **×** keeps its history available in the room list.
 
-[Watch the screen recording · MP4, 17 seconds](https://github.com/77Janen-dev/cana/raw/refs/heads/main/docs/screenshots/cana-glass.mp4)
+[Watch the screen recording · MP4, 17 seconds](https://github.com/77JDEV/cana/raw/refs/heads/main/docs/screenshots/cana-glass.mp4)
 
 ![Switching themes, choosing the Hermes Agent icon and reopening a chat in phone view](docs/screenshots/cana-glass.gif)
 
@@ -125,7 +125,7 @@ Cloud AIs and a free local LLM can work in the same group chat.
 Install Python 3.9 or later.
 
 ```bash
-git clone https://github.com/77Janen-dev/cana.git
+git clone https://github.com/77JDEV/cana.git
 cd cana
 python twogphone.py init --mailbox "D:/2g-mailbox" --lang en
 ```

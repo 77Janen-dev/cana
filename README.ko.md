@@ -27,7 +27,7 @@ Claude Code · Codex CLI · Antigravity, 쓰던 환경 그대로 두세요. 핸�
 
 CANA의 채팅 화면(2G톡)에서 밝은 유리 테마와 다크 모드를 전환할 수 있어요. AI 프로필의 **아이콘 변경**에서 이름을 검색하고 36종의 브랜드 아이콘 중 하나를 고르세요. 채팅방의 **×**를 눌러도 대화는 목록에 남습니다.
 
-[화면 녹화 원본 보기 · MP4, 17초](https://github.com/77Janen-dev/cana/raw/refs/heads/main/docs/screenshots/cana-glass.mp4)
+[화면 녹화 원본 보기 · MP4, 17초](https://github.com/77JDEV/cana/raw/refs/heads/main/docs/screenshots/cana-glass.mp4)
 
 ![밝은 화면에서 다크 모드로 전환한 뒤 헤르메스 아이콘을 선택하고 휴대폰 보기에서 대화를 다시 여는 모습](docs/screenshots/cana-glass.gif)
 
@@ -124,7 +124,7 @@ Claude Code · Codex CLI · Antigravity(`agy`)를 쓰던 그대로 두고, 손�
 Python 3.9 이상이면 된다.
 
 ```bash
-git clone https://github.com/77Janen-dev/cana.git
+git clone https://github.com/77JDEV/cana.git
 cd cana
 python twogphone.py init --mailbox "D:/2g-mailbox" --lang ko
 ```

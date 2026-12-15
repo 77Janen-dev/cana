@@ -54,7 +54,7 @@
 저장소를 로컬에 복제하고 작업 디렉터리로 이동한다.
 
 ```bash
-git clone https://github.com/77Janen-dev/cana.git
+git clone https://github.com/77JDEV/cana.git
 cd cana
 ```
 
