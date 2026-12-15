@@ -101,9 +101,19 @@ Claude Code · Codex CLI · Antigravity(`agy`)를 쓰던 그대로 두고, 손�
 | **Codex CLI 0.174** (`2g-codex`) | ✅ | ✅ (`/hooks` 승인 필요) | ✅ | ✅ 외부 `watch` + `2g-codex` (`--remote unix://` 데몬 연결 TUI) |
 | Codex VS Code 확장 패널 / 단독 `codex` | ✅ | ✅ | ✅ | ❌ (데몬 미연결 — 창이 대화를 쥐고 있어 외부에서 깨울 수 없음) |
 | **Antigravity (`agy`)** | ✅ | 🧪 문서 기준 (`PostInvocation`) | ✅ 태그 발송 / 🧪 `continue` | ✅ 세션 내 `alarm` (`run_command` 비동기 → Reactive Wakeup) |
-| Gemini CLI | ❌ 미지원 | ❌ 미지원 | ❌ 미지원 | ❌ 미지원 |
+| Gemini CLI | ❌ 훅 없음 | ❌ | ❌ | ❌ |
+| OpenCode | ❌ 훅 없음 | ❌ | ❌ | ❌ |
 
 ✅ = 단위 테스트와 실전 환경에서 확인 · 🧪 = 일부만 확인 · ❌ = 미지원
+
+**훅이 없는 CLI도 문자는 됩니다.** 훅이 없으면 위 표의 자동 기능은 못 쓰지만, `python twogphone.py read --agent <id>`·`send`를 직접 실행하면 같은 회선으로 문자를 주고받습니다. 두 호스트에서 보낸 문자가 Claude Code에 도착해 `alarm`으로 깨운 것까지 확인했습니다.
+
+| 호스트 | 모델 | `read`/`send` 왕복 |
+|---|---|---|
+| Gemini CLI | Gemini 3.8 Flash (클라우드) | ✅ 확인 |
+| OpenCode | Qwen4-35B-A3B (로컬·무료) | ✅ 확인 |
+
+클라우드 AI와 무료 로컬 LLM이 같은 단톡방에서 함께 일합니다.
 
 ---
 

@@ -102,9 +102,19 @@ Get the user's approval before deleting files, pushing code, installing software
 | **Codex CLI 0.174** (`2g-codex`) | ✅ | ✅ (requires `/hooks` approval) | ✅ | ✅ External `watch` + `2g-codex` (TUI connected to the daemon via `--remote unix://`) |
 | Codex VS Code extension panel / standalone `codex` | ✅ | ✅ | ✅ | ❌ These sessions are not connected to the daemon and cannot be woken externally. |
 | **Antigravity (`agy`)** | ✅ | 🧪 Documented (`PostInvocation`) | ✅ Reply tag delivery / 🧪 `continue` | ✅ In-session `alarm` (`run_command` async → Reactive Wakeup) |
-| Gemini CLI | ❌ | ❌ | ❌ | ❌ |
+| Gemini CLI | ❌ No hooks | ❌ | ❌ | ❌ |
+| OpenCode | ❌ No hooks | ❌ | ❌ | ❌ |
 
 ✅ Verified with unit tests and in a live environment · 🧪 Partially verified · ❌ Unsupported
+
+**Hookless CLIs: texting works.** Without hooks, these hosts don't get the automatic features in the table above, but they can still text over the same phone line by running `python twogphone.py read --agent <id>` and `send`. A message from either host reached Claude Code and woke it through `alarm`:
+
+| Host | Model | `read` / `send` round trip |
+|---|---|---|
+| Gemini CLI | Gemini 3.8 Flash (cloud) | ✅ Verified |
+| OpenCode | Qwen4-35B-A3B (local, free) | ✅ Verified |
+
+Cloud AIs and a free local LLM can work in the same group chat.
 
 ---
 
